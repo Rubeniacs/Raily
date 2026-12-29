@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
+from typing import Any
 
 import httpx
 
@@ -32,7 +33,24 @@ class SourceAdapter(ABC):
     def utc_now() -> datetime:
         return datetime.now(timezone.utc)
 
-    async def safe_get_json(self, url: str, params: dict | None = None, headers: dict | None = None) -> dict:
+    @staticmethod
+    def parse_iso_datetime(raw: str | None) -> datetime | None:
+        if not raw:
+            return None
+        try:
+            dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+
+    async def safe_get_json(
+        self,
+        url: str,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> Any:
         if not url.lower().startswith("https://"):
             raise ValueError(f"Blocked non-HTTPS source URL: {url}")
         merged_headers = {"User-Agent": "RailyResearchBackend/1.0 (Institutional Intelligence Reader)"}

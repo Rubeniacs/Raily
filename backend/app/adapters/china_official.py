@@ -52,9 +52,14 @@ class ChinaOfficialAdapter(SourceAdapter):
                 "format": "json",
             },
         )
+        if not isinstance(payload, dict):
+            return []
+
         now = self.utc_now()
         docs: list[NormalizedDocument] = []
         for item in payload.get("articles", []):
+            if not isinstance(item, dict):
+                continue
             url = str(item.get("url", "")).strip()
             title = str(item.get("title", "")).strip()
             if not url.startswith("https://") or len(title) < 12:

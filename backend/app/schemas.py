@@ -1,6 +1,18 @@
+from __future__ import annotations
+
 from datetime import datetime
 from enum import Enum
-from pydantic import BaseModel, Field, HttpUrl
+from urllib.parse import urlparse
+
+from pydantic import BaseModel, Field, field_validator
+
+
+def _validate_http_url(value: str) -> str:
+    cleaned = value.strip()
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError(f"Invalid URL (must include http/https scheme and host): {value}")
+    return cleaned
 
 
 class EpistemicClass(str, Enum):
@@ -23,7 +35,7 @@ class SourceCategory(str, Enum):
 
 class NormalizedDocument(BaseModel):
     source_id: str
-    url: HttpUrl
+    url: str
     canonical_title: str
     original_language: str = "en"
     doc_type: str
@@ -36,6 +48,11 @@ class NormalizedDocument(BaseModel):
     institutional_status: str = ""
     is_enacted_law: bool | None = None
 
+    @field_validator("url")
+    @classmethod
+    def validate_url(cls, value: str) -> str:
+        return _validate_http_url(value)
+
 
 class EvidenceClaim(BaseModel):
     epistemic_class: EpistemicClass
@@ -47,10 +64,15 @@ class EvidenceClaim(BaseModel):
 class AlternativeSource(BaseModel):
     title: str
     publisher: str
-    url: HttpUrl
+    url: str
     category: SourceCategory
     perspective_id: str
     perspective_en: str = ""
+
+    @field_validator("url")
+    @classmethod
+    def validate_url(cls, value: str) -> str:
+        return _validate_http_url(value)
 
 
 class DraftArticle(BaseModel):

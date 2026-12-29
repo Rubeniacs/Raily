@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
 from app.adapters.base import SourceAdapter
 from app.schemas import EpistemicClass, NormalizedDocument, SourceCategory
 
@@ -34,21 +32,26 @@ class FederalRegisterAdapter(SourceAdapter):
             f"{self.base_url}/documents.json",
             params={"per_page": limit, "order": "newest"},
         )
+        if not isinstance(payload, dict):
+            return []
+
         now = self.utc_now()
         docs: list[NormalizedDocument] = []
         for item in payload.get("results", []):
+            if not isinstance(item, dict):
+                continue
             html_url = str(item.get("html_url", "")).strip()
             title = str(item.get("title", "")).strip()
             if not html_url.startswith("https://") or not title:
                 continue
             raw_type = str(item.get("type", "Notice"))
             pub_date = item.get("publication_date")
-            published_at = (
-                datetime.fromisoformat(pub_date).replace(tzinfo=timezone.utc)
-                if pub_date
-                else None
+            published_at = self.parse_iso_datetime(str(pub_date) if pub_date else None)
+            agencies = ", ".join(
+                a.get("name", "")
+                for a in (item.get("agencies") or [])
+                if isinstance(a, dict) and a.get("name")
             )
-            agencies = ", ".join(a.get("name", "") for a in (item.get("agencies") or []) if a.get("name"))
             abstract = str(item.get("abstract") or "").strip()
             stage = self.map_regulatory_stage(raw_type)
             docs.append(

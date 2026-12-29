@@ -1,0 +1,18 @@
+[project]
+name = "raily-backend"
+version = "0.3.0"
+description = "Raily Editorial Intelligence Backend (FastAPI + PostgreSQL + 8-hour scheduler)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+extraPaths = ["."]
+pythonVersion = "3.12"
+typeCheckingMode = "basic"
+

@@ -18,7 +18,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 logger = logging.getLogger("raily.scheduler")
 
 
-async def run_edition_cycle(cycle_label: str) -> dict:
+async def run_edition_cycle(cycle_label: str) -> dict[str, int | str]:
     """
     Executes one 8-hour institutional retrieval cycle (06:00, 14:00, or 22:00 Asia/Jakarta).
     Handles individual adapter outages cleanly with isolation so one failing source never halts publication.
@@ -66,8 +66,11 @@ async def start_scheduler() -> None:
         logger.info("Scheduled Raily edition job at %s %s", label, settings.tz)
 
     scheduler.start()
-    while True:
-        await asyncio.sleep(3600)
+    stop_event = asyncio.Event()
+    try:
+        await stop_event.wait()
+    finally:
+        scheduler.shutdown(wait=False)
 
 
 if __name__ == "__main__":

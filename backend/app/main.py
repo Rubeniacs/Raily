@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import secrets
 from datetime import datetime
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
@@ -24,7 +26,7 @@ def verify_client_token(authorization: str | None = Header(default=None)) -> Non
     if not settings.raily_api_token:
         return
     expected = f"Bearer {settings.raily_api_token}"
-    if authorization != expected:
+    if not authorization or not secrets.compare_digest(authorization, expected):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing Raily client Bearer token.",
@@ -32,7 +34,7 @@ def verify_client_token(authorization: str | None = Header(default=None)) -> Non
 
 
 @app.get("/healthz")
-async def healthz() -> dict:
+async def healthz() -> dict[str, Any]:
     now_wib = datetime.now(ZoneInfo(settings.tz))
     return {
         "status": "ok",
@@ -46,7 +48,7 @@ async def healthz() -> dict:
 
 
 @app.get("/v1/sources/registry", dependencies=[Depends(verify_client_token)])
-async def sources_registry() -> dict:
+async def sources_registry() -> dict[str, Any]:
     adapters = [
         CongressGovAdapter(),
         FederalRegisterAdapter(),
@@ -69,7 +71,7 @@ async def sources_registry() -> dict:
 
 
 @app.get("/v1/explore/us-states", dependencies=[Depends(verify_client_token)])
-async def explore_us_states() -> dict:
+async def explore_us_states() -> dict[str, Any]:
     by_region: dict[str, list[str]] = {"NORTHEAST": [], "MIDWEST": [], "SOUTH": [], "WEST": []}
     for code, region in US_STATE_REGIONS.items():
         by_region[region].append(code)

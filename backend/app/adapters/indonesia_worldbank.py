@@ -20,16 +20,21 @@ class IndonesiaOfficialAdapter(SourceAdapter):
         payload = await self.safe_get_json(
             "https://api.gdeltproject.org/api/v2/doc/doc",
             params={
-                "query": "(APBN OR \"Bank Indonesia\" OR DPR OR Kemenkeu OR BPS OR inflasi) sourcelang:indonesian",
+                "query": '(APBN OR "Bank Indonesia" OR DPR OR Kemenkeu OR BPS OR inflasi) sourcelang:indonesian',
                 "mode": "ArtList",
                 "maxrecords": limit,
                 "sort": "DateDesc",
                 "format": "json",
             },
         )
+        if not isinstance(payload, dict):
+            return []
+
         now = self.utc_now()
         docs: list[NormalizedDocument] = []
         for item in payload.get("articles", []):
+            if not isinstance(item, dict):
+                continue
             url = str(item.get("url", "")).strip()
             title = str(item.get("title", "")).strip()
             if not url.startswith("https://") or len(title) < 12:
@@ -77,9 +82,9 @@ class WorldBankMacroAdapter(SourceAdapter):
         for code, label in self.INDICATORS.items():
             url = f"{self.base_url}/country/IDN/indicator/{code}?format=json&per_page={limit}"
             data = await self.safe_get_json(url)
-            if not isinstance(data, list) or len(data) < 2 or not data[1]:
+            if not isinstance(data, list) or len(data) < 2 or not isinstance(data[1], list):
                 continue
-            valid_rows = [r for r in data[1] if r.get("value") is not None]
+            valid_rows = [r for r in data[1] if isinstance(r, dict) and r.get("value") is not None]
             if not valid_rows:
                 continue
             latest = valid_rows[0]

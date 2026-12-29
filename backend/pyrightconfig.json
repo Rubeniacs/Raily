@@ -1,0 +1,9 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "extraPaths": ["."],
+  "include": ["app", "migrations", "tests"],
+  "exclude": [".venv", "**/__pycache__"],
+  "typeCheckingMode": "basic"
+}
+
