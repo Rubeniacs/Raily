@@ -1,8 +1,10 @@
 package com.example.ui.editorial
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -46,7 +48,7 @@ import com.example.ui.components.BroadsheetNavTab
 import com.example.ui.components.CategoryKicker
 import com.example.ui.components.DoubleHairlineRule
 import com.example.ui.components.EditorialFilterChip
-import com.example.ui.components.EditorialPaperBox
+import com.example.ui.components.EditorialFolioBand
 import com.example.ui.components.EditorialStamp
 import com.example.ui.components.HairlineDivider
 import com.example.ui.components.LanguageSwitchBar
@@ -85,12 +87,14 @@ fun LibraryScreen(
     val uriHandler = LocalUriHandler.current
 
     var activeShelf by remember { mutableStateOf(LibraryShelf.SAVED) }
-    val allDemoArticles = remember(state.openSource) { DemoEditionCatalog.buildArticles(state.openSource) }
-    val savedArticles = remember(allDemoArticles, state.savedEditorialIds) {
-        allDemoArticles.filter { state.savedEditorialIds.contains(it.id) }
+    val allCombinedArticles = remember(state.openSource) {
+        (state.openSource.liveGeneralArticles + state.openSource.livePersonalArticles).distinctBy { it.id }
     }
-    val allPrimaryDocs = remember(allDemoArticles) {
-        allDemoArticles.flatMap { it.alternativeLinks }.distinctBy { it.url }
+    val savedArticles = remember(allCombinedArticles, state.savedEditorialIds) {
+        allCombinedArticles.filter { state.savedEditorialIds.contains(it.id) }
+    }
+    val allPrimaryDocs = remember(allCombinedArticles) {
+        allCombinedArticles.flatMap { it.alternativeLinks }.distinctBy { it.url }
     }
 
     LazyColumn(
@@ -98,22 +102,26 @@ fun LibraryScreen(
             .fillMaxSize()
             .testTag("personal_list"),
         contentPadding = PaddingValues(
-            top = contentPadding.calculateTopPadding() + 6.dp,
-            bottom = contentPadding.calculateBottomPadding() + 28.dp,
-            start = 18.dp,
-            end = 18.dp
+            top = contentPadding.calculateTopPadding(),
+            bottom = contentPadding.calculateBottomPadding() + 28.dp
         )
     ) {
-        // Masthead
+        // Full-Bleed Tinted Library Masthead
         item {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(p.paperElevated.copy(alpha = if (p.isDark) 0.72f else 0.65f))
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     LanguageSwitchBar(language = lang, onSelectLanguage = onSelectLanguage)
-                    IconButton(onClick = onToggleBedtime, modifier = Modifier.size(38.dp)) {
+                    IconButton(onClick = onToggleBedtime, modifier = Modifier.size(36.dp)) {
                         Icon(
                             imageVector = if (isBedtime) Icons.Outlined.WbSunny else Icons.Outlined.Bedtime,
                             contentDescription = "Toggle theme",
@@ -122,31 +130,35 @@ fun LibraryScreen(
                         )
                     }
                 }
+                HairlineDivider(color = p.rule.copy(alpha = 0.7f))
                 Text(
                     text = if (isId) "Pustaka Pribadi" else "Personal Library",
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 33.sp, lineHeight = 36.sp),
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 36.sp, lineHeight = 38.sp),
                     color = p.mastheadRed,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 2.dp, bottom = 3.dp)
+                        .padding(top = 8.dp, bottom = 3.dp)
                 )
                 Text(
-                    text = if (isId) "ARSIP TERSIMPAN · RIWAYAT EDISI 8 JAM · DOKUMEN PRIMER"
-                    else "SAVED ARCHIVE · 8-HOUR EDITION HISTORY · PRIMARY DOCUMENTS",
+                    text = "◆  ${if (isId) "ARSIP TERSIMPAN · RIWAYAT EDISI 8 JAM · DOKUMEN PRIMER" else "SAVED ARCHIVE · 8-HOUR EDITION HISTORY · PRIMARY DOCUMENTS"}  ◆",
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.9.sp),
                     color = p.inkMuted,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
                         .padding(bottom = 10.dp)
                 )
-                DoubleHairlineRule(strongTop = true)
+                Box(modifier = Modifier.fillMaxWidth().height(2.5.dp).background(p.ruleStrong))
+                Spacer(Modifier.height(2.5.dp))
+                HairlineDivider(color = p.ruleStrong.copy(alpha = 0.45f))
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     LibraryShelf.entries.forEach { shelf ->
@@ -158,7 +170,7 @@ fun LibraryScreen(
                         )
                     }
                 }
-                HairlineDivider(color = p.ruleStrong.copy(alpha = 0.35f))
+                HairlineDivider(color = p.ruleStrong.copy(alpha = 0.4f))
             }
         }
 
@@ -166,13 +178,12 @@ fun LibraryScreen(
             LibraryShelf.SAVED -> {
                 if (savedArticles.isEmpty()) {
                     item {
-                        Spacer(Modifier.height(16.dp))
-                        EditorialPaperBox(modifier = Modifier.fillMaxWidth(), elevated = true, contentPadding = 18.dp) {
+                        EditorialFolioBand(topStrongRule = false, verticalPadding = 22.dp) {
                             CategoryKicker(label = if (isId) "Arsip Bacaan" else "Saved Shelf", squareColor = p.accentOchre)
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 text = if (isId) "Belum ada artikel yang disimpan." else "No saved articles yet.",
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = MaterialTheme.typography.headlineMedium,
                                 color = p.inkPrimary
                             )
                             Spacer(Modifier.height(4.dp))
@@ -190,7 +201,7 @@ fun LibraryScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onOpenEditorialArticle(article) }
-                                .padding(vertical = 12.dp),
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -203,14 +214,14 @@ fun LibraryScreen(
                                 Icon(Icons.Rounded.Bookmark, contentDescription = "Remove bookmark", tint = p.mastheadRed, modifier = Modifier.size(18.dp))
                             }
                         }
-                        HairlineDivider()
+                        HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
                     }
                 }
             }
 
             LibraryShelf.EDITIONS -> {
                 item {
-                    Column(modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)) {
+                    EditorialFolioBand(topStrongRule = false, verticalPadding = 16.dp) {
                         CategoryKicker(
                             label = if (isId) "Siklus Publikasi 8 Jam · WIB" else "8-Hour Edition Cycle · Asia/Jakarta",
                             squareColor = p.mastheadRed
@@ -223,14 +234,13 @@ fun LibraryScreen(
                             color = p.inkSecondary
                         )
                     }
-                    HairlineDivider()
                 }
 
                 items(DemoEditionCatalog.historicalEditions, key = { it.id }) { ed ->
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp),
+                            .padding(horizontal = 20.dp, vertical = 13.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Row(
@@ -263,25 +273,25 @@ fun LibraryScreen(
                             )
                         }
                     }
-                    HairlineDivider()
+                    HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
 
             LibraryShelf.DOCS_VIDEO -> {
                 item {
-                    Spacer(Modifier.height(14.dp))
-                    DemoEditionCatalog.curatedVideos.forEach { video ->
-                        VideoBriefingCard(language = lang, video = video)
-                        Spacer(Modifier.height(12.dp))
+                    EditorialFolioBand(topStrongRule = false, verticalPadding = 16.dp) {
+                        CategoryKicker(
+                            label = if (isId) "Registri Sumber Open-Source Aktif" else "Active Open-Source Document Registry",
+                            squareColor = p.accentNavy
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = if (isId) "Seluruh tautan di bawah berasal langsung dari sumber open-source & domain publik yang sedang aktif (GDELT 2.0, Global Voices CC-BY, Wikinews, Federal Register, Congress.gov, The Conversation, Wikimedia)."
+                            else "Every link below comes directly from active open-source & public-domain feeds (GDELT 2.0, Global Voices CC-BY, Wikinews, Federal Register, Congress.gov, The Conversation, Wikimedia).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.inkSecondary
+                        )
                     }
-                    DoubleHairlineRule(strongTop = true)
-                    Spacer(Modifier.height(10.dp))
-                    CategoryKicker(
-                        label = if (isId) "Registri Dokumen Primer & Sumber" else "Primary Document & Source Registry",
-                        squareColor = p.accentNavy
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    HairlineDivider()
                 }
 
                 items(allPrimaryDocs, key = { it.url }) { doc ->
@@ -289,7 +299,7 @@ fun LibraryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { runCatching { uriHandler.openUri(doc.url) } }
-                            .padding(vertical = 10.dp),
+                            .padding(horizontal = 20.dp, vertical = 11.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -304,7 +314,7 @@ fun LibraryScreen(
                         }
                         Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = p.mastheadRed, modifier = Modifier.size(16.dp))
                     }
-                    HairlineDivider()
+                    HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
 
@@ -313,7 +323,7 @@ fun LibraryScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 14.dp),
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         CategoryKicker(

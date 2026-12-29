@@ -12,6 +12,7 @@ import com.example.data.remote.ExtractedReaderArticle
 import com.example.data.remote.FeedSourceId
 import com.example.data.remote.FeedState
 import com.example.data.remote.FeedStatus
+import com.example.data.remote.LiveEditorialFetcher
 import com.example.data.remote.LiveNewsArticle
 import com.example.data.remote.LiveOpenLibraryBook
 import com.example.data.remote.OpenSourceApiClient
@@ -72,6 +73,19 @@ class MeridianRepository(private val dao: MeridianDao) {
         var bundle = _openSourceBundle.value
         val states = bundle.feedStates.toMutableMap()
 
+        dao.getApiCache(FeedSourceId.LIVE_EDITORIAL.name)?.let { cached ->
+            runCatching { LiveEditorialFetcher.parseLiveEditorialBundle(cached.rawJson) }
+                .onSuccess { live ->
+                    bundle = bundle.copy(
+                        liveGeneralArticles = live.general,
+                        livePersonalArticles = live.personal,
+                        liveEditionFetchedAtMillis = cached.fetchedAtMillis
+                    )
+                    states[FeedSourceId.LIVE_EDITORIAL] = FeedState(
+                        FeedSourceId.LIVE_EDITORIAL, FeedStatus.CACHED, cached.fetchedAtMillis
+                    )
+                }
+        }
         dao.getApiCache(FeedSourceId.GDELT_NEWS.name)?.let { cached ->
             runCatching {
                 val enArticles = OpenSourceApiClient.parseGdeltDocBundle(cached.rawJson)
@@ -121,15 +135,6 @@ class MeridianRepository(private val dao: MeridianDao) {
                     )
                 }
         }
-        dao.getApiCache(FeedSourceId.OPEN_METEO_WEATHER.name)?.let { cached ->
-            runCatching { OpenSourceApiClient.parseOpenMeteoWeather(cached.rawJson) }
-                .onSuccess { cities ->
-                    bundle = bundle.copy(weatherCities = cities)
-                    states[FeedSourceId.OPEN_METEO_WEATHER] = FeedState(
-                        FeedSourceId.OPEN_METEO_WEATHER, FeedStatus.CACHED, cached.fetchedAtMillis
-                    )
-                }
-        }
 
         _openSourceBundle.value = bundle.copy(feedStates = states)
     }
@@ -138,12 +143,12 @@ class MeridianRepository(private val dao: MeridianDao) {
         val current = _openSourceBundle.value
         val loadingStates = current.feedStates.toMutableMap().apply {
             listOf(
-                FeedSourceId.GDELT_NEWS,
+                FeedSourceId.LIVE_EDITORIAL,
                 FeedSourceId.FRANKFURTER_FX,
                 FeedSourceId.WORLD_BANK,
                 FeedSourceId.USGS_QUAKES,
                 FeedSourceId.WIKIMEDIA,
-                FeedSourceId.OPEN_METEO_WEATHER
+                FeedSourceId.GDELT_NEWS
             ).forEach { id ->
                 this[id] = (this[id] ?: FeedState(id)).copy(status = FeedStatus.LOADING, message = null)
             }
@@ -151,6 +156,14 @@ class MeridianRepository(private val dao: MeridianDao) {
         _openSourceBundle.value = current.copy(feedStates = loadingStates)
 
         val now = System.currentTimeMillis()
+        val liveEditorialJob = async {
+            runCatching {
+                val raw = LiveEditorialFetcher.fetchLiveEditorialBundleJson()
+                val parsed = LiveEditorialFetcher.parseLiveEditorialBundle(raw)
+                dao.upsertApiCache(ApiCacheEntity(FeedSourceId.LIVE_EDITORIAL.name, raw, now))
+                parsed
+            }
+        }
         val gdeltJob = async {
             runCatching {
                 val raw = OpenSourceApiClient.fetchGdeltDocBundleJson()
@@ -192,24 +205,33 @@ class MeridianRepository(private val dao: MeridianDao) {
                 parsed
             }
         }
-        val weatherJob = async {
-            runCatching {
-                val raw = OpenSourceApiClient.fetchOpenMeteoWeatherJson()
-                val parsed = OpenSourceApiClient.parseOpenMeteoWeather(raw)
-                dao.upsertApiCache(ApiCacheEntity(FeedSourceId.OPEN_METEO_WEATHER.name, raw, now))
-                parsed
-            }
-        }
 
+        val liveEditorialRes = liveEditorialJob.await()
         val gdeltRes = gdeltJob.await()
         val fxRes = fxJob.await()
         val wbRes = wbJob.await()
         val usgsRes = usgsJob.await()
         val wikiRes = wikiJob.await()
-        val weatherRes = weatherJob.await()
 
         val base = _openSourceBundle.value
         val nextStates = base.feedStates.toMutableMap()
+
+        val (nextLiveGeneral, nextLivePersonal, nextLiveFetchedAt) = liveEditorialRes.fold(
+            onSuccess = { live ->
+                nextStates[FeedSourceId.LIVE_EDITORIAL] = FeedState(FeedSourceId.LIVE_EDITORIAL, FeedStatus.LIVE, now)
+                Triple(live.general, live.personal, now)
+            },
+            onFailure = { err ->
+                val hasCache = base.liveGeneralArticles.isNotEmpty() || base.livePersonalArticles.isNotEmpty()
+                nextStates[FeedSourceId.LIVE_EDITORIAL] = FeedState(
+                    FeedSourceId.LIVE_EDITORIAL,
+                    if (hasCache) FeedStatus.CACHED else FeedStatus.ERROR,
+                    nextStates[FeedSourceId.LIVE_EDITORIAL]?.lastUpdatedMillis,
+                    err.message
+                )
+                Triple(base.liveGeneralArticles, base.livePersonalArticles, base.liveEditionFetchedAtMillis)
+            }
+        )
 
         val (nextGdeltEn, nextGdeltId) = gdeltRes.fold(
             onSuccess = {
@@ -291,30 +313,17 @@ class MeridianRepository(private val dao: MeridianDao) {
             }
         )
 
-        val nextWeather = weatherRes.fold(
-            onSuccess = {
-                nextStates[FeedSourceId.OPEN_METEO_WEATHER] = FeedState(FeedSourceId.OPEN_METEO_WEATHER, FeedStatus.LIVE, now)
-                it
-            },
-            onFailure = { err ->
-                nextStates[FeedSourceId.OPEN_METEO_WEATHER] = FeedState(
-                    FeedSourceId.OPEN_METEO_WEATHER,
-                    if (base.weatherCities.isNotEmpty()) FeedStatus.CACHED else FeedStatus.ERROR,
-                    nextStates[FeedSourceId.OPEN_METEO_WEATHER]?.lastUpdatedMillis,
-                    err.message
-                )
-                base.weatherCities
-            }
-        )
-
         _openSourceBundle.value = OpenSourceBundle(
+            liveGeneralArticles = nextLiveGeneral,
+            livePersonalArticles = nextLivePersonal,
+            liveEditionFetchedAtMillis = nextLiveFetchedAt,
             gdeltArticles = nextGdeltEn,
             gdeltArticlesId = nextGdeltId,
             fx = nextFx,
             worldBankSeries = nextWbSeries,
             worldBankPeerLabels = nextWbPeers,
             earthquakes = nextQuakes,
-            weatherCities = nextWeather,
+            weatherCities = emptyList(),
             wikiEvents = nextWikiEvents,
             wikiDateLabel = nextWikiDate,
             feedStates = nextStates

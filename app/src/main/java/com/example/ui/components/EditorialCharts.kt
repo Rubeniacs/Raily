@@ -106,12 +106,18 @@ fun VerifiedSeriesChartCard(
         }
     }
 
-    EditorialPaperBox(
-        modifier = modifier.fillMaxWidth(),
-        elevated = true,
-        borderColor = p.rule,
-        contentPadding = 14.dp
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.5.dp)
+                .background(p.ruleStrong.copy(alpha = 0.6f))
+        )
+        Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

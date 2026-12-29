@@ -189,7 +189,11 @@ data class EditorialArticle(
     val legislativeTracker: LegislativeTracker? = null,
     val executiveTracker: ExecutiveActionTracker? = null,
     val visualization: EditorialVisualization? = null,
-    val alternativeLinks: List<AlternativeSourceLink> = emptyList()
+    val alternativeLinks: List<AlternativeSourceLink> = emptyList(),
+    val imageUrl: String? = null,
+    val sourceUrl: String? = null,
+    val publishedAtDisplay: String? = null,
+    val languageTag: String = "both"
 ) {
     fun pillar(lang: AppLanguage): String = if (lang == AppLanguage.ID) pillarId else pillarEn
     fun headline(lang: AppLanguage): String = if (lang == AppLanguage.ID) headlineId else headlineEn

@@ -45,6 +45,24 @@ class SourceAdapter(ABC):
             return dt.replace(tzinfo=timezone.utc)
         return dt.astimezone(timezone.utc)
 
+    async def safe_get_text(
+        self,
+        url: str,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> str:
+        if not url.lower().startswith("https://"):
+            raise ValueError(f"Blocked non-HTTPS source URL: {url}")
+        merged_headers = {"User-Agent": "RailyResearchBackend/1.0 (Institutional Intelligence Reader)"}
+        if headers:
+            merged_headers.update(headers)
+        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+            resp = await client.get(url, params=params, headers=merged_headers)
+            resp.raise_for_status()
+            if len(resp.content) > self.MAX_RESPONSE_BYTES:
+                raise ValueError("Remote payload exceeded 2 MB safety cap")
+            return resp.text
+
     async def safe_get_json(
         self,
         url: str,
@@ -56,7 +74,7 @@ class SourceAdapter(ABC):
         merged_headers = {"User-Agent": "RailyResearchBackend/1.0 (Institutional Intelligence Reader)"}
         if headers:
             merged_headers.update(headers)
-        async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
             resp = await client.get(url, params=params, headers=merged_headers)
             resp.raise_for_status()
             if len(resp.content) > self.MAX_RESPONSE_BYTES:

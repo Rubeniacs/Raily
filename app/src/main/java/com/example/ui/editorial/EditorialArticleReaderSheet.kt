@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,10 +20,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,11 +40,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.data.remote.LiveNewsArticle
 import com.example.domain.AppLanguage
 import com.example.domain.EditorialArticle
 import com.example.domain.EpistemicClass
@@ -77,7 +84,8 @@ fun EditorialArticleReaderSheet(
     fontScaleStep: Int,
     onAdjustFontScale: (Int) -> Unit,
     onToggleSave: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenFullReader: ((LiveNewsArticle) -> Unit)? = null
 ) {
     val p = LocalRailyPaper.current
     val isId = language == AppLanguage.ID
@@ -175,7 +183,7 @@ fun EditorialArticleReaderSheet(
                 }
             }
 
-            // Explicit Demonstration Transparency Banner
+            // Explicit Live Source vs Demonstration Transparency Banner
             if (article.isDemonstration) {
                 Row(
                     modifier = Modifier
@@ -188,12 +196,44 @@ fun EditorialArticleReaderSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isId) "EDISI DEMONSTRASI · BUKAN BERITA TERKINI LIVE"
-                        else "DEMONSTRATION EDITION · ILLUSTRATIVE EDITORIAL PROTOTYPE",
+                        text = if (isId) "ARSIP CONTOH OFFLINE · BUKAN BERITA TERKINI LIVE"
+                        else "OFFLINE SAMPLE ARCHIVE · NOT LIVE BREAKING NEWS",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = p.accentOchre
                     )
                 }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(p.accentLiveBg)
+                        .border(0.75.dp, p.accentLive.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isId) "SUMBER ONLINE LANGSUNG · ${article.publishedAtDisplay ?: "TERKINI"}"
+                        else "LIVE ONLINE SOURCE · ${article.publishedAtDisplay ?: "LATEST"}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = p.accentLive
+                    )
+                }
+            }
+
+            if (!article.imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = article.imageUrl,
+                    contentDescription = article.headline(language),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(2.dp))
+                        .border(0.75.dp, p.rule, RoundedCornerShape(2.dp))
+                        .background(p.paperElevated)
+                )
             }
 
             // Headline & Subheadline
@@ -252,6 +292,44 @@ fun EditorialArticleReaderSheet(
                 ),
                 color = p.inkPrimary
             )
+
+            // One-Tap Full-Text Readability4J Extraction for Live Online Articles
+            if (!article.isDemonstration && !article.sourceUrl.isNullOrBlank() && onOpenFullReader != null) {
+                Button(
+                    onClick = {
+                        val url = article.sourceUrl
+                        val domain = url.substringAfter("://").substringBefore("/").removePrefix("www.")
+                        onOpenFullReader(
+                            LiveNewsArticle(
+                                id = article.id,
+                                title = article.headline(language),
+                                url = url,
+                                domain = domain,
+                                seenDateDisplay = article.publishedAtDisplay ?: "Terkini",
+                                seenDateRaw = "",
+                                imageUrl = article.imageUrl,
+                                sourceCountry = if (article.languageTag == "id") "Indonesia" else "International",
+                                language = if (article.languageTag == "id") "Indonesian" else "English",
+                                isIndonesia = article.languageTag == "id"
+                            )
+                        )
+                    },
+                    shape = RoundedCornerShape(2.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = p.mastheadRed,
+                        contentColor = p.onAccent
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.Article, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (isId) "BACA TEKS PENUH TANPA IKLAN (READABILITY4J)"
+                        else "READ FULL AD-FREE ARTICLE (READABILITY4J)",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
 
             // Institutional Legislative Stage Tracker (for US Congress)
             article.legislativeTracker?.let { tracker ->

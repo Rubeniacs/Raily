@@ -1,8 +1,10 @@
 package com.example.ui.editorial
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
@@ -50,7 +53,8 @@ import com.example.ui.components.BroadsheetNavTab
 import com.example.ui.components.CategoryKicker
 import com.example.ui.components.DoubleHairlineRule
 import com.example.ui.components.EditorialFilterChip
-import com.example.ui.components.EditorialPaperBox
+import com.example.ui.components.EditorialFolioBand
+import com.example.ui.components.EditorialIndexNumber
 import com.example.ui.components.EditorialStamp
 import com.example.ui.components.HairlineDivider
 import com.example.ui.components.LanguageSwitchBar
@@ -95,7 +99,9 @@ fun ExploreScreen(
     var selectedUsRegion by remember { mutableStateOf<UsCensusRegion?>(null) }
     var selectedHistory by remember { mutableStateOf<HistoricalEvent?>(null) }
 
-    val demoArticles = remember(state.openSource) { DemoEditionCatalog.buildArticles(state.openSource) }
+    val demoArticles = remember(state.openSource) {
+        state.openSource.liveGeneralArticles + state.openSource.livePersonalArticles
+    }
     val filteredStates = remember(selectedUsRegion) {
         if (selectedUsRegion == null) DemoEditionCatalog.usStatesCoverage
         else DemoEditionCatalog.usStatesCoverage.filter { it.region == selectedUsRegion }
@@ -110,22 +116,26 @@ fun ExploreScreen(
             .fillMaxSize()
             .testTag("explore_list"),
         contentPadding = PaddingValues(
-            top = contentPadding.calculateTopPadding() + 6.dp,
-            bottom = contentPadding.calculateBottomPadding() + 28.dp,
-            start = 18.dp,
-            end = 18.dp
+            top = contentPadding.calculateTopPadding(),
+            bottom = contentPadding.calculateBottomPadding() + 28.dp
         )
     ) {
-        // Masthead
+        // Full-Bleed Tinted Research Masthead
         item {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(p.paperElevated.copy(alpha = if (p.isDark) 0.72f else 0.65f))
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     LanguageSwitchBar(language = lang, onSelectLanguage = onSelectLanguage)
-                    IconButton(onClick = onToggleBedtime, modifier = Modifier.size(38.dp)) {
+                    IconButton(onClick = onToggleBedtime, modifier = Modifier.size(36.dp)) {
                         Icon(
                             imageVector = if (isBedtime) Icons.Outlined.WbSunny else Icons.Outlined.Bedtime,
                             contentDescription = "Toggle theme",
@@ -134,31 +144,35 @@ fun ExploreScreen(
                         )
                     }
                 }
+                HairlineDivider(color = p.rule.copy(alpha = 0.7f))
                 Text(
                     text = if (isId) "Jelajah Riset" else "Explore Research",
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 33.sp, lineHeight = 36.sp),
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 36.sp, lineHeight = 38.sp),
                     color = p.mastheadRed,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 2.dp, bottom = 3.dp)
+                        .padding(top = 8.dp, bottom = 3.dp)
                 )
                 Text(
-                    text = if (isId) "INSTITUSI · 50 NEGARA BAGIAN AS · BUKU · SEJARAH · PEMILU"
-                    else "INSTITUTIONS · 50 US STATES · BOOKS · HISTORY · ELECTIONS",
+                    text = "◆  ${if (isId) "INSTITUSI · 50 NEGARA BAGIAN AS · BUKU · SEJARAH · PEMILU" else "INSTITUTIONS · 50 US STATES · BOOKS · HISTORY · ELECTIONS"}  ◆",
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.9.sp),
                     color = p.inkMuted,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
                         .padding(bottom = 10.dp)
                 )
-                DoubleHairlineRule(strongTop = true)
+                Box(modifier = Modifier.fillMaxWidth().height(2.5.dp).background(p.ruleStrong))
+                Spacer(Modifier.height(2.5.dp))
+                HairlineDivider(color = p.ruleStrong.copy(alpha = 0.45f))
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     ExploreSection.entries.forEach { sec ->
@@ -170,38 +184,42 @@ fun ExploreScreen(
                         )
                     }
                 }
-                HairlineDivider(color = p.ruleStrong.copy(alpha = 0.35f))
+                HairlineDivider(color = p.ruleStrong.copy(alpha = 0.4f))
             }
         }
 
         when (activeSection) {
             ExploreSection.INSTITUTIONS -> {
                 item {
-                    Column(modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)) {
+                    EditorialFolioBand(topStrongRule = false, verticalPadding = 14.dp) {
                         CategoryKicker(
-                            label = if (isId) "Direktori Institusi Utama" else "Core Institutional Directory",
+                            label = if (isId) "Direktori Institusi & Laporan Live" else "Live Institutional Directory",
                             squareColor = p.accentNavy
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = if (isId) "Lacak lembaga yang membuat hukum, regulasi, dan kebijakan ekonomi—bukan sekadar tajuk sensasional."
-                            else "Inspect the institutions enacting statutes, regulations, and fiscal policy.",
+                            text = if (isId) "Lacak lembaga yang membuat hukum, regulasi, dan kebijakan ekonomi—langsung dari sumber primer online."
+                            else "Inspect institutions enacting statutes, regulations, and fiscal policy directly from live primary sources.",
                             style = MaterialTheme.typography.bodySmall,
                             color = p.inkSecondary
                         )
                     }
-                    HairlineDivider()
                 }
 
-                items(demoArticles, key = { "inst_${it.id}" }) { article ->
+                itemsIndexed(demoArticles, key = { _, it -> "inst_${it.id}" }) { idx, article ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onOpenEditorialArticle(article) }
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 20.dp, vertical = 13.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top
                     ) {
+                        EditorialIndexNumber(
+                            index = idx + 1,
+                            color = if (article.environment.name == "GENERAL") p.mastheadRed else p.accentNavy,
+                            modifier = Modifier.width(32.dp)
+                        )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             CategoryKicker(
                                 label = article.institutionBadge,
@@ -216,33 +234,31 @@ fun ExploreScreen(
                         }
                         Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = p.inkMuted, modifier = Modifier.size(18.dp))
                     }
-                    HairlineDivider()
+                    HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
 
             ExploreSection.US_STATES -> {
                 item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 14.dp, bottom = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    EditorialFolioBand(topStrongRule = false, verticalPadding = 16.dp) {
                         CategoryKicker(
                             label = if (isId) "Diversitas Geografis AS" else "US Geographic Diversity Monitor",
                             squareColor = p.accentLive
                         )
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = if (isId) "Di Luar Washington, NY & California" else "Beyond Washington, NY & California",
                             style = MaterialTheme.typography.headlineLarge,
                             color = p.inkPrimary
                         )
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = if (isId) "Raily melacak frekuensi liputan lintas 4 kawasan Sensus AS agar negara bagian yang jarang diliput (seperti Maine, Montana, Vermont, Louisiana) mendapat porsi yang adil."
                             else "Raily tracks coverage across all 4 US Census regions to surface underrepresented states alongside major coastal hubs.",
                             style = MaterialTheme.typography.bodySmall,
                             color = p.inkSecondary
                         )
+                        Spacer(Modifier.height(10.dp))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -265,7 +281,6 @@ fun ExploreScreen(
                             }
                         }
                     }
-                    HairlineDivider()
                 }
 
                 items(filteredStates, key = { it.code }) { st ->
@@ -274,7 +289,7 @@ fun ExploreScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .let { m -> if (linkedArticle != null) m.clickable { onOpenEditorialArticle(linkedArticle) } else m }
-                            .padding(vertical = 10.dp),
+                            .padding(horizontal = 20.dp, vertical = 11.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -312,49 +327,51 @@ fun ExploreScreen(
                             Icon(Icons.Outlined.ChevronRight, contentDescription = "Open state essay", tint = p.mastheadRed, modifier = Modifier.size(18.dp))
                         }
                     }
-                    HairlineDivider()
+                    HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
 
             ExploreSection.BOOKS_HISTORY -> {
                 item {
-                    Spacer(Modifier.height(14.dp))
-                    OpenLibrarySearchCard(
-                        searchState = state.openLibrarySearch,
-                        onQueryChange = onOpenLibraryQueryChange,
-                        onSearch = onOpenLibrarySearch,
-                        onClear = onOpenLibraryClear
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    DoubleHairlineRule(strongTop = true)
-                    Spacer(Modifier.height(10.dp))
-                    CategoryKicker(
-                        label = if (isId) "Almanak Sejarah" else "Historical Almanac",
-                        squareColor = p.accentNavy
-                    )
-                    Text(
-                        text = if (isId) "Hari Ini dalam Sejarah" else "On This Day in History",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = p.inkPrimary
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    HairlineDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        HistoricalEra.entries.forEach { era ->
-                            BroadsheetNavTab(
-                                label = era.label,
-                                selected = state.selectedEra == era,
-                                accentColor = p.accentNavy,
-                                onClick = { onSelectEra(era) }
-                            )
+                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Spacer(Modifier.height(14.dp))
+                        OpenLibrarySearchCard(
+                            searchState = state.openLibrarySearch,
+                            onQueryChange = onOpenLibraryQueryChange,
+                            onSearch = onOpenLibrarySearch,
+                            onClear = onOpenLibraryClear
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        DoubleHairlineRule(strongTop = true)
+                        Spacer(Modifier.height(10.dp))
+                        CategoryKicker(
+                            label = if (isId) "Almanak Sejarah" else "Historical Almanac",
+                            squareColor = p.accentNavy
+                        )
+                        Text(
+                            text = if (isId) "Hari Ini dalam Sejarah" else "On This Day in History",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = p.inkPrimary
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        HairlineDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            HistoricalEra.entries.forEach { era ->
+                                BroadsheetNavTab(
+                                    label = era.label,
+                                    selected = state.selectedEra == era,
+                                    accentColor = p.accentNavy,
+                                    onClick = { onSelectEra(era) }
+                                )
+                            }
                         }
+                        HairlineDivider()
                     }
-                    HairlineDivider()
                 }
 
                 items(curatedHistory, key = { it.id }) { ev ->
@@ -362,7 +379,7 @@ fun ExploreScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { selectedHistory = ev }
-                            .padding(vertical = 10.dp),
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.Top
                     ) {
@@ -388,26 +405,30 @@ fun ExploreScreen(
                         }
                         Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = p.inkMuted, modifier = Modifier.size(16.dp))
                     }
-                    HairlineDivider()
+                    HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
                 }
 
                 item {
-                    Spacer(Modifier.height(12.dp))
-                    WikiLiveHistorySection(
-                        dateLabel = state.openSource.wikiDateLabel,
-                        events = state.openSource.wikiEvents
-                    )
+                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Spacer(Modifier.height(12.dp))
+                        WikiLiveHistorySection(
+                            dateLabel = state.openSource.wikiDateLabel,
+                            events = state.openSource.wikiEvents
+                        )
+                    }
                 }
             }
 
             ExploreSection.ELECTIONS -> {
                 item {
-                    Spacer(Modifier.height(14.dp))
-                    ElectionsView(
-                        language = lang,
-                        selectedRegion = state.selectedElectionRegion,
-                        onSelectRegion = onSelectElectionRegion
-                    )
+                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Spacer(Modifier.height(14.dp))
+                        ElectionsView(
+                            language = lang,
+                            selectedRegion = state.selectedElectionRegion,
+                            onSelectRegion = onSelectElectionRegion
+                        )
+                    }
                 }
             }
         }

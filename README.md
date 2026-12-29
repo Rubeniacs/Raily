@@ -14,9 +14,21 @@
   <img src="https://img.shields.io/badge/Siklus%20Edisi-06%3A00%20%C2%B7%2014%3A00%20%C2%B7%2022%3A00%20WIB-181614?style=flat-square" alt="8-Hour WIB Cycles" />
 </p>
 
-[Dokumentasi Lengkap](./docs/README.md) · [Arsitektur Front-End](./docs/01-frontend-android.md) · [Arsitektur Back-End](./docs/02-backend-api-pipeline.md) · [Tech Stack & Open-Source](./docs/03-tech-stack-dan-opensource.md) · [Panduan Developer](./docs/04-tanggung-jawab-developer-berikutnya.md)
+[Unduh APK Android (Latest)](https://github.com/Rubeniacs/Raily/releases/tag/latest) · [Dokumentasi Lengkap](./docs/README.md) · [Arsitektur Front-End](./docs/01-frontend-android.md) · [Arsitektur Back-End](./docs/02-backend-api-pipeline.md) · [Tech Stack & Open-Source](./docs/03-tech-stack-dan-opensource.md) · [Panduan Developer](./docs/04-tanggung-jawab-developer-berikutnya.md)
 
 </div>
+
+---
+
+## Unduh & Instal di HP Android
+
+Anda dapat mengunduh file **`raily.apk`** secara langsung melalui halaman **GitHub Releases** (dibangun otomatis oleh GitHub Actions setiap ada pembaruan di branch `main`):
+
+1. Buka **[Halaman Release Raily (Latest)](https://github.com/Rubeniacs/Raily/releases/tag/latest)** dari browser HP Android Anda, atau klik tautan unduh langsung:
+   - **`https://github.com/Rubeniacs/Raily/releases/download/latest/raily.apk`**
+2. Setelah selesai diunduh, buka file `raily.apk` dari *File Manager* / notifikasi unduhan.
+3. Jika Android meminta izin instalasi dari browser, aktifkan **Izinkan dari sumber ini (*Allow from this source*)**, lalu ketuk **Instal**.
+4. Syarat minimal: **Android 7.0 (API 24) atau lebih baru** dengan koneksi internet untuk memuat berita open-source live.
 
 ---
 

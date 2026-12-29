@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import secrets
 from datetime import datetime
 from typing import Any
@@ -78,4 +79,43 @@ async def explore_us_states() -> dict[str, Any]:
     return {
         "total_states": len(US_STATE_REGIONS),
         "regions": by_region,
+    }
+
+
+@app.get("/v1/editions/latest", dependencies=[Depends(verify_client_token)])
+async def latest_live_edition(limit_per_source: int = 4) -> dict[str, Any]:
+    """
+    Fetches live official & editorial documents in parallel across all registered adapters
+    with full fault isolation (one slow source never blocks the live edition).
+    """
+    now_wib = datetime.now(ZoneInfo(settings.tz))
+    safe_limit = max(1, min(limit_per_source, 10))
+    adapters = [
+        IndonesiaOfficialAdapter(),
+        FederalRegisterAdapter(),
+        CongressGovAdapter(),
+        ChinaOfficialAdapter(),
+        WorldBankMacroAdapter(),
+    ]
+
+    async def _run_one(adapter: Any) -> tuple[str, list[dict[str, Any]], str | None]:
+        try:
+            docs = await adapter.fetch_recent(limit=safe_limit)
+            return adapter.source_id, [d.model_dump(mode="json") for d in docs], None
+        except Exception as exc:  # noqa: BLE001
+            return adapter.source_id, [], str(exc)
+
+    results = await asyncio.gather(*(_run_one(a) for a in adapters))
+    documents: list[dict[str, Any]] = []
+    source_status: dict[str, Any] = {}
+    for src_id, docs, err in results:
+        documents.extend(docs)
+        source_status[src_id] = {"count": len(docs), "status": "error" if err else "live", "error": err}
+
+    return {
+        "edition_mode": "LIVE_ONLINE",
+        "retrieved_at_wib": now_wib.isoformat(),
+        "total_documents": len(documents),
+        "source_status": source_status,
+        "documents": documents,
     }

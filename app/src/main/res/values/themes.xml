@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.Meridian" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Raily" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/sky_splash_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

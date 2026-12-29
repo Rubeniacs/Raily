@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import re
+import xml.etree.ElementTree as ET
+from html import unescape
+
 from app.adapters.base import SourceAdapter
 from app.config import settings
 from app.schemas import EpistemicClass, NormalizedDocument, SourceCategory
@@ -52,10 +56,43 @@ class CongressGovAdapter(SourceAdapter):
         slug = BILL_TYPE_SLUGS.get(bill_type.upper(), f"{bill_type.lower()}-bill")
         return f"https://www.congress.gov/bill/{cls._ordinal(congress)}-congress/{slug}/{number}"
 
+    async def _fetch_from_official_rss(self, limit: int) -> list[NormalizedDocument]:
+        xml_text = await self.safe_get_text("https://www.congress.gov/rss/most-viewed-bills.xml")
+        root = ET.fromstring(xml_text)
+        desc = root.findtext(".//item/description") or ""
+        matches = re.findall(
+            r"<a\s+href=['\"](https://www\.congress\.gov/bill/[^'\"]+)['\"]>([^<]+)</a>\s*([^<]*)",
+            unescape(desc),
+            flags=re.IGNORECASE,
+        )
+        now = self.utc_now()
+        docs: list[NormalizedDocument] = []
+        for url, bill_num, rest in matches[:limit]:
+            clean_rest = re.sub(r"\s+", " ", rest).strip()
+            title = f"{bill_num.strip()} {clean_rest}".strip()
+            docs.append(
+                NormalizedDocument(
+                    source_id=self.source_id,
+                    url=url.strip(),
+                    canonical_title=title,
+                    original_language="en",
+                    doc_type="LEGISLATION",
+                    institution_name="United States Congress",
+                    published_at=None,
+                    retrieved_at=now,
+                    content_hash_sha256=self.sha256_text(f"{url}|{title}"),
+                    excerpt=f"Most-tracked active bill on Congress.gov: {title}",
+                    epistemic_default=EpistemicClass.VERIFIED_FACT,
+                    institutional_status="ACTIVE_LEGISLATION_NOT_ENACTED",
+                    is_enacted_law=False,
+                )
+            )
+        return docs
+
     async def fetch_recent(self, limit: int = 10) -> list[NormalizedDocument]:
         if not settings.congress_gov_api_key:
-            # Fail transparently rather than fabricating legislative developments
-            return []
+            # Keyless official Congress.gov RSS fallback (zero fabrication)
+            return await self._fetch_from_official_rss(limit=limit)
 
         payload = await self.safe_get_json(
             f"{self.base_url}/bill",

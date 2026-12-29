@@ -3,12 +3,17 @@ package com.example
 import com.example.data.catalog.BilingualEditorialCatalog
 import com.example.data.catalog.DemoEditionCatalog
 import com.example.data.remote.ArticleReaderExtractor
+import com.example.data.remote.LiveEditorialBundle
+import com.example.data.remote.LiveEditorialFetcher
 import com.example.data.remote.OpenSourceApiClient
 import com.example.data.remote.OpenSourceBundle
 import com.example.domain.AppLanguage
 import com.example.domain.BriefingEnvironment
+import com.example.domain.CadenceFilter
+import com.example.domain.EpistemicClass
 import com.example.domain.HistoricalEra
 import com.example.domain.Horizon
+import com.example.domain.SourceCategory
 import com.example.domain.UsCensusRegion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -277,5 +282,131 @@ class OpenSourceParserTest {
         )
         val regionsCovered = DemoEditionCatalog.usStatesCoverage.map { it.region }.toSet()
         assertEquals(UsCensusRegion.entries.toSet(), regionsCovered)
+    }
+
+    @Test
+    fun parsesLiveRssAtomCongressFederalRegisterAndRoundTripsCache() {
+        val gdeltJson = """
+            {
+              "articles": [
+                {
+                  "url": "https://id.globalvoices.org/2026/12/29/kebijakan-publik-terbuka/",
+                  "title": "Transparansi Anggaran Daerah dan Partisipasi Warga di Asia Tenggara",
+                  "seendate": "20261229T053000Z",
+                  "socialimage": "https://id.globalvoices.org/wp-content/uploads/civic.jpg",
+                  "domain": "id.globalvoices.org",
+                  "sourcecountry": "Indonesia"
+                }
+              ]
+            }
+        """.trimIndent()
+        val gdeltItems = LiveEditorialFetcher.parseGdeltJsonToEditorial(
+            rawJson = gdeltJson,
+            pillarId = "GDELT 2.0 · INDONESIA",
+            pillarEn = "GDELT 2.0 · INDONESIA",
+            accentKey = "red",
+            languageTag = "id",
+            limit = 3
+        )
+        assertEquals(1, gdeltItems.size)
+        assertTrue(!gdeltItems.first().isDemonstration)
+        assertEquals("https://id.globalvoices.org/wp-content/uploads/civic.jpg", gdeltItems.first().imageUrl)
+
+        val rssXml = """
+            <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+              <channel>
+                <item>
+                  <title>Komunitas Terbuka Memantau Tata Kelola Data Publik di Indonesia</title>
+                  <link>https://id.globalvoices.org/2026/12/29/data-publik/</link>
+                  <description>Laporan berlisensi Creative Commons CC-BY mengenai transparansi data terbuka.</description>
+                  <pubDate>Tue, 29 Dec 2026 12:30:00 +0700</pubDate>
+                  <media:content url="https://id.globalvoices.org/wp-content/uploads/open.jpg" />
+                </item>
+              </channel>
+            </rss>
+        """.trimIndent()
+        val rssItems = LiveEditorialFetcher.parseRssFeed(
+            xml = rssXml,
+            environment = BriefingEnvironment.GENERAL,
+            cadence = CadenceFilter.DAILY,
+            pillarId = "GLOBAL VOICES · ID (CC-BY)",
+            pillarEn = "GLOBAL VOICES · ID (CC-BY)",
+            publisher = "Global Voices Indonesia (CC-BY 3.0)",
+            accentKey = "emerald",
+            languageTag = "id",
+            sourceCategory = SourceCategory.JOURNALISM,
+            epistemicClass = EpistemicClass.VERIFIED_FACT,
+            limit = 3
+        )
+        assertEquals(1, rssItems.size)
+        assertTrue(!rssItems.first().isDemonstration)
+        assertEquals("https://id.globalvoices.org/wp-content/uploads/open.jpg", rssItems.first().imageUrl)
+
+        val atomXml = """
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <title>Mengapa Pajak Tanah Dapat Memperbaiki Keuangan Daerah di Indonesia</title>
+                <link rel="alternate" type="text/html" href="https://theconversation.com/id/pajak-tanah-999"/>
+                <published>2026-12-28T02:20:34Z</published>
+                <author><name>Dr. Siti Rahma</name></author>
+                <content type="html">&lt;p&gt;Keuangan pemerintah daerah menghadapi tekanan struktural dalam membiayai infrastruktur publik.&lt;/p&gt;&lt;h2&gt;Pelajaran Georgisme&lt;/h2&gt;&lt;p&gt;Pajak nilai tanah mendorong efisiensi lahan perkotaan tanpa menghambat pembangunan.&lt;/p&gt;</content>
+              </entry>
+            </feed>
+        """.trimIndent()
+        val atomItems = LiveEditorialFetcher.parseAtomFeed(
+            xml = atomXml,
+            environment = BriefingEnvironment.PERSONAL,
+            cadence = CadenceFilter.MONTHLY,
+            pillarId = "THE CONVERSATION · ID (CC-BY-ND)",
+            pillarEn = "THE CONVERSATION · ID (CC-BY-ND)",
+            publisher = "The Conversation Indonesia (CC-BY-ND)",
+            accentKey = "navy",
+            languageTag = "id",
+            sourceCategory = SourceCategory.ACADEMIC,
+            epistemicClass = EpistemicClass.ACADEMIC_FINDING,
+            limit = 3
+        )
+        assertEquals(1, atomItems.size)
+        assertTrue(atomItems.first().bodyMarkdownId.contains("## Pelajaran Georgisme"))
+
+        val wikiJson = """
+            {
+              "selected": [
+                {
+                  "year": 1949,
+                  "text": "Pengakuan kedaulatan Republik Indonesia dalam Konferensi Meja Bundar.",
+                  "pages": [
+                    {
+                      "normalizedtitle": "Konferensi Meja Bundar",
+                      "extract": "Konferensi diplomatik bersejarah di Den Haag pada tahun 1949.",
+                      "content_urls": { "desktop": { "page": "https://en.wikipedia.org/wiki/Dutch%E2%80%93Indonesian_Round_Table_Conference" } }
+                    }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+        val wikiItems = LiveEditorialFetcher.parseWikimediaHistoryToEditorial(wikiJson, limit = 2)
+        assertEquals(1, wikiItems.size)
+        assertTrue(wikiItems.first().pillarId.contains("WIKIMEDIA"))
+
+        val congressXml = """
+            <rss version="2.0"><channel><item>
+              <title>Most-Viewed Bills</title>
+              <pubDate>Sun, 27 Dec 2026 00:00:00 -0500</pubDate>
+              <description><![CDATA[<ol><li><a href='https://www.congress.gov/bill/119th-congress/senate-bill/6088'>S.6088</a> [119th] - Export Controls Modernization Act of 2026</li></ol>]]></description>
+            </item></channel></rss>
+        """.trimIndent()
+        val congressItems = LiveEditorialFetcher.parseCongressBillsRss(congressXml)
+        assertEquals(1, congressItems.size)
+        assertTrue(congressItems.first().legislativeTracker?.isEnactedLaw == false)
+
+        val serialized = LiveEditorialFetcher.serializeBundle(
+            LiveEditorialBundle(1735450000000L, gdeltItems + rssItems + congressItems, atomItems + wikiItems)
+        )
+        val restored = LiveEditorialFetcher.parseLiveEditorialBundle(serialized)
+        assertEquals(3, restored.general.size)
+        assertEquals(2, restored.personal.size)
+        assertTrue(restored.general.all { !it.isDemonstration })
     }
 }

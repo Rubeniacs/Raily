@@ -1,0 +1,66 @@
+name: Build & Publish Raily Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - ".github/workflows/android-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run Android Unit Tests & Build Debug APK
+        run: ./gradlew testDebugUnitTest assembleDebug
+
+      - name: Verify raily.apk exists
+        run: ls -lh app/build/outputs/apk/debug/raily.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: raily-android-apk
+          path: app/build/outputs/apk/debug/raily.apk
+          retention-days: 30
+
+      - name: Publish Latest Android APK Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "Raily Android APK (Latest Build)"
+          prerelease: true
+          make_latest: true
+          body: |
+            ## Unduh Aplikasi Raily untuk Android
+
+            Unduh file **`raily.apk`** di bawah ini langsung dari browser HP Android Anda, lalu ketuk untuk menginstal (*aktifkan "Install unknown apps / Sumber tidak dikenal" bila diminta*).
+
+            ### Yang Termasuk di Build Ini
+            - **100% Berita & Dokumen Open-Source Live**: GDELT Project DOC 2.0, Global Voices (CC-BY), Wikinews (CC-BY), US Federal Register API v1, Congress.gov Official RSS, The Conversation (CC-BY-ND), Wikimedia On This Day (CC-BY-SA), World Bank Open Data v2, Frankfurter ECB FX, Open Library.
+            - **Mode Baca Bersih Offline-Cached**: Readability4J + Multiplatform Markdown Renderer M3 + Vico Charts.
+            - **Desain Broadsheet Non-Card**: Kanvas kertas arsip dengan latar benturan gelombang lingkaran geometri dua warna (Vermilion Crimson × Deep Editorial Cobalt) + mode Siang/Malam & bilingual `ID | EN`.
+          files: |
+            app/build/outputs/apk/debug/raily.apk

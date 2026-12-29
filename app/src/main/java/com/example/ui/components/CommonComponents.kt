@@ -28,20 +28,66 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.AlertSeverity
 import com.example.domain.AppLanguage
 import com.example.domain.ObservationStatus
+import com.example.ui.theme.BarlowCondensed
 import com.example.ui.theme.LocalRailyPaper
+import com.example.ui.theme.NewsreaderSerif
 import com.example.ui.theme.PublicSans
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * Pure flat archival newsprint canvas — zero glassmorphism, zero floating orbs.
+ * Builds a closed unusual wave-modulated geometric circle path using multi-harmonic polar waves:
+ * r(theta) = baseRadius + amp1 * sin(lobes * theta + phase) + amp2 * cos((lobes - 2) * theta - phase * 0.7)
+ */
+private fun buildWaveCirclePath(
+    center: Offset,
+    baseRadius: Float,
+    waveAmplitude: Float,
+    lobes: Int,
+    phaseRad: Float,
+    steps: Int = 96
+): Path {
+    val path = Path()
+    val twoPi = (2.0 * PI).toFloat()
+    val secondaryLobes = (lobes - 2).coerceAtLeast(3)
+    for (i in 0..steps) {
+        val theta = (i.toFloat() / steps.toFloat()) * twoPi
+        val modulation =
+            waveAmplitude * sin(lobes * theta + phaseRad) +
+                (waveAmplitude * 0.42f) * cos(secondaryLobes * theta - phaseRad * 0.65f)
+        val r = (baseRadius + modulation).coerceAtLeast(4f)
+        val x = center.x + r * cos(theta)
+        val y = center.y + r * sin(theta)
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    return path
+}
+
+/**
+ * Tactile archival broadsheet canvas layered with a dramatic risograph-inspired collision
+ * of TWO opposing geometric wave-circle color fields (Vermilion Crimson vs Deep Editorial Cobalt/Teal).
+ * Uses drawWithCache so all complex polar wave paths and brushes are precomputed once per layout size.
  */
 @Composable
 fun NewsprintBackdrop(
@@ -49,11 +95,338 @@ fun NewsprintBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     val p = LocalRailyPaper.current
+    val isDark = p.isDark
+    val paperTop = if (isDark) Color(0xFF11100E) else Color(0xFFFCF8EE)
+    val paperMid = p.paper
+    val paperBottom = if (isDark) Color(0xFF181512) else Color(0xFFF1E8D5)
+
+    // Two colliding chromatic wave fields (risograph editorial ink contrast)
+    val waveColorA = if (isDark) Color(0xFFE05752) else Color(0xFFC82E29) // Vermilion Crimson
+    val waveColorB = if (isDark) Color(0xFF4CA8B8) else Color(0xFF1F4E8C) // Deep Editorial Cobalt / Teal
+    val clashColor = if (isDark) Color(0xFF9C5FA3) else Color(0xFF6B3A75) // Chromatic collision plum
+    val grainInk = if (isDark) Color(0xFFF3EEE3).copy(alpha = 0.028f) else Color(0xFF3E3529).copy(alpha = 0.032f)
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(p.paper),
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val minDim = minOf(w, h).coerceAtLeast(1f)
+
+                val basePaperBrush = Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to paperTop,
+                        0.48f to paperMid,
+                        1.0f to paperBottom
+                    )
+                )
+
+                // Epicenter A (Upper-Right): Vermilion Crimson wave-circle cluster
+                val centerA = Offset(w * 0.90f, h * 0.16f)
+                // Epicenter B (Lower-Left): Deep Cobalt/Teal wave-circle cluster colliding diagonally
+                val centerB = Offset(w * 0.08f, h * 0.68f)
+                // Secondary Interference Node (Center-Right lower)
+                val clashCenter = Offset(w * 0.48f, h * 0.43f)
+
+                val glowA = Brush.radialGradient(
+                    colors = listOf(
+                        waveColorA.copy(alpha = if (isDark) 0.24f else 0.17f),
+                        waveColorA.copy(alpha = if (isDark) 0.09f else 0.06f),
+                        Color.Transparent
+                    ),
+                    center = centerA,
+                    radius = minDim * 0.95f
+                )
+                val glowB = Brush.radialGradient(
+                    colors = listOf(
+                        waveColorB.copy(alpha = if (isDark) 0.25f else 0.18f),
+                        waveColorB.copy(alpha = if (isDark) 0.09f else 0.06f),
+                        Color.Transparent
+                    ),
+                    center = centerB,
+                    radius = minDim * 1.02f
+                )
+                val clashGlow = Brush.radialGradient(
+                    colors = listOf(
+                        clashColor.copy(alpha = if (isDark) 0.16f else 0.10f),
+                        Color.Transparent
+                    ),
+                    center = clashCenter,
+                    radius = minDim * 0.58f
+                )
+
+                // Precompute unusual multi-harmonic wave-circle paths for Field A (Crimson)
+                val fieldARings = listOf(
+                    buildWaveCirclePath(centerA, minDim * 0.28f, minDim * 0.032f, lobes = 5, phaseRad = 0.2f),
+                    buildWaveCirclePath(centerA, minDim * 0.46f, minDim * 0.044f, lobes = 7, phaseRad = 0.85f),
+                    buildWaveCirclePath(centerA, minDim * 0.66f, minDim * 0.052f, lobes = 6, phaseRad = 1.6f),
+                    buildWaveCirclePath(centerA, minDim * 0.88f, minDim * 0.060f, lobes = 8, phaseRad = 2.3f),
+                    buildWaveCirclePath(centerA, minDim * 1.10f, minDim * 0.055f, lobes = 5, phaseRad = 3.1f)
+                )
+
+                // Precompute unusual multi-harmonic wave-circle paths for Field B (Cobalt/Teal)
+                val fieldBRings = listOf(
+                    buildWaveCirclePath(centerB, minDim * 0.30f, minDim * 0.034f, lobes = 6, phaseRad = 0.5f),
+                    buildWaveCirclePath(centerB, minDim * 0.50f, minDim * 0.048f, lobes = 5, phaseRad = 1.3f),
+                    buildWaveCirclePath(centerB, minDim * 0.72f, minDim * 0.056f, lobes = 7, phaseRad = 2.0f),
+                    buildWaveCirclePath(centerB, minDim * 0.94f, minDim * 0.062f, lobes = 6, phaseRad = 2.9f),
+                    buildWaveCirclePath(centerB, minDim * 1.16f, minDim * 0.058f, lobes = 8, phaseRad = 3.7f)
+                )
+
+                // Sculpted solid-wash organic wave shapes at the two collision cores
+                val fillCoreA = buildWaveCirclePath(centerA, minDim * 0.52f, minDim * 0.055f, lobes = 5, phaseRad = 0.55f)
+                val fillCoreB = buildWaveCirclePath(centerB, minDim * 0.56f, minDim * 0.060f, lobes = 6, phaseRad = 1.15f)
+                val clashRipple = buildWaveCirclePath(clashCenter, minDim * 0.34f, minDim * 0.042f, lobes = 7, phaseRad = 0.4f)
+
+                val strokeThin = Stroke(width = 1.1.dp.toPx())
+                val strokeBold = Stroke(width = 1.8.dp.toPx())
+                val strokeFine = Stroke(width = 0.75.dp.toPx())
+                val blend = if (isDark) BlendMode.Screen else BlendMode.Multiply
+
+                onDrawBehind {
+                    if (w <= 0f || h <= 0f) return@onDrawBehind
+
+                    // 1. Warm archival paper base
+                    drawRect(brush = basePaperBrush)
+
+                    // 2. Soft atmospheric chromatic radial collision fields
+                    drawRect(brush = glowA)
+                    drawRect(brush = glowB)
+                    drawRect(brush = clashGlow)
+
+                    // 3. Two colliding sculpted wave-circle color washes (overlapping in the center!)
+                    drawPath(
+                        path = fillCoreA,
+                        color = waveColorA.copy(alpha = if (isDark) 0.14f else 0.11f),
+                        blendMode = blend
+                    )
+                    drawPath(
+                        path = fillCoreB,
+                        color = waveColorB.copy(alpha = if (isDark) 0.15f else 0.11f),
+                        blendMode = blend
+                    )
+                    drawPath(
+                        path = clashRipple,
+                        color = clashColor.copy(alpha = if (isDark) 0.10f else 0.07f),
+                        blendMode = blend
+                    )
+
+                    // 4. Concentric deformed wave-circle linework — Field A (Crimson) colliding with Field B (Cobalt)
+                    fieldARings.forEachIndexed { idx, path ->
+                        val alpha = if (isDark) (0.28f - idx * 0.035f) else (0.24f - idx * 0.03f)
+                        drawPath(
+                            path = path,
+                            color = waveColorA.copy(alpha = alpha.coerceAtLeast(0.08f)),
+                            style = if (idx == 1) strokeBold else strokeThin
+                        )
+                    }
+                    fieldBRings.forEachIndexed { idx, path ->
+                        val alpha = if (isDark) (0.30f - idx * 0.035f) else (0.24f - idx * 0.03f)
+                        drawPath(
+                            path = path,
+                            color = waveColorB.copy(alpha = alpha.coerceAtLeast(0.08f)),
+                            style = if (idx == 1) strokeBold else strokeThin
+                        )
+                    }
+                    // Chromatic collision contour ring where both waves meet
+                    drawPath(
+                        path = clashRipple,
+                        color = clashColor.copy(alpha = if (isDark) 0.24f else 0.19f),
+                        style = strokeFine
+                    )
+
+                    // 5. Subtle tactile archival paper grain over the geometry
+                    val stepY = 52.dp.toPx()
+                    val stepX = 46.dp.toPx()
+                    var row = 0
+                    var y = 14f
+                    while (y < h) {
+                        var col = 0
+                        var x = ((row * 19) % 31).toFloat()
+                        while (x < w) {
+                            val hash = (row * 73 + col * 137) and 0xFF
+                            if ((hash and 3) == 0) {
+                                drawCircle(
+                                    color = grainInk,
+                                    radius = if ((hash and 4) == 0) 1.0f else 1.4f,
+                                    center = Offset(x + (hash % 11), y + ((hash shr 3) % 9))
+                                )
+                            }
+                            x += stepX
+                            col++
+                        }
+                        y += stepY
+                        row++
+                    }
+                }
+            },
         content = content
+    )
+}
+
+/**
+ * Full-bleed translucent archival paper band — lets the colliding wave-circle geometry breathe through
+ * while keeping dense editorial text razor-sharp and readable.
+ */
+@Composable
+fun EditorialFolioBand(
+    modifier: Modifier = Modifier,
+    topStrongRule: Boolean = true,
+    bottomRule: Boolean = true,
+    horizontalPadding: Dp = 20.dp,
+    verticalPadding: Dp = 18.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val p = LocalRailyPaper.current
+    val tint = if (p.isDark) p.paperElevated.copy(alpha = 0.72f) else p.paperElevated.copy(alpha = 0.62f)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(tint)
+    ) {
+        if (topStrongRule) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.5.dp)
+                    .background(p.ruleStrong.copy(alpha = 0.55f))
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+            content = content
+        )
+        if (bottomRule) {
+            HairlineDivider(color = p.ruleStrong.copy(alpha = 0.35f))
+        }
+    }
+}
+
+/**
+ * Edge-to-edge deep espresso / obsidian ink feature spread — dramatic print magazine section break.
+ */
+@Composable
+fun FullBleedInkBand(
+    modifier: Modifier = Modifier,
+    accentBarColor: Color? = null,
+    onClick: (() -> Unit)? = null,
+    horizontalPadding: Dp = 20.dp,
+    verticalPadding: Dp = 22.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val p = LocalRailyPaper.current
+    val topBar = accentBarColor ?: p.mastheadRed
+    val stripeTint = Color.White.copy(alpha = 0.025f)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        p.invertedBg,
+                        p.invertedSurface
+                    )
+                )
+            )
+            .drawBehind {
+                val step = 18.dp.toPx()
+                var y = 0f
+                while (y < size.height) {
+                    drawLine(
+                        color = stripeTint,
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 0.6f
+                    )
+                    y += step
+                }
+            }
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .background(topBar)
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+            content = content
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(p.invertedRule)
+        )
+    }
+}
+
+/**
+ * Classic broadsheet paragraph with oversized serif opening drop-cap character.
+ */
+@Composable
+fun EditorialDropCapText(
+    text: String,
+    modifier: Modifier = Modifier,
+    accentDropCap: Color? = null
+) {
+    val p = LocalRailyPaper.current
+    val trimmed = text.trim()
+    if (trimmed.length < 2) {
+        Text(text = trimmed, style = MaterialTheme.typography.bodyMedium, color = p.inkSecondary, modifier = modifier)
+        return
+    }
+    val annotated = buildAnnotatedString {
+        withStyle(
+            SpanStyle(
+                fontFamily = NewsreaderSerif,
+                fontWeight = FontWeight.Bold,
+                fontSize = 27.sp,
+                color = accentDropCap ?: p.mastheadRed
+            )
+        ) {
+            append(trimmed.first())
+        }
+        append(trimmed.drop(1))
+    }
+    Text(
+        text = annotated,
+        style = MaterialTheme.typography.bodyMedium.copy(
+            lineHeight = 22.sp,
+            fontSize = 14.5.sp
+        ),
+        color = p.inkSecondary,
+        modifier = modifier
+    )
+}
+
+/**
+ * Giant condensed numeral used for magazine numbered dispatch indexes ("01", "02", "03").
+ */
+@Composable
+fun EditorialIndexNumber(
+    index: Int,
+    color: Color? = null,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalRailyPaper.current
+    Text(
+        text = index.toString().padStart(2, '0'),
+        style = MaterialTheme.typography.displayMedium.copy(
+            fontFamily = BarlowCondensed,
+            fontWeight = FontWeight.Bold,
+            fontSize = 30.sp,
+            lineHeight = 30.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        color = color ?: p.mastheadRed.copy(alpha = 0.85f),
+        modifier = modifier
     )
 }
 

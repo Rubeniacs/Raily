@@ -50,11 +50,12 @@ import java.util.Locale
 
 // Non-weather public data wires shown in the UI
 private val visibleWireSources = listOf(
-    FeedSourceId.GDELT_NEWS,
+    FeedSourceId.LIVE_EDITORIAL,
     FeedSourceId.FRANKFURTER_FX,
     FeedSourceId.WORLD_BANK,
     FeedSourceId.USGS_QUAKES,
-    FeedSourceId.WIKIMEDIA
+    FeedSourceId.WIKIMEDIA,
+    FeedSourceId.GDELT_NEWS
 )
 
 private val sheetWireSources = visibleWireSources + FeedSourceId.OPEN_LIBRARY
@@ -105,13 +106,13 @@ fun OpenSourceStatusBar(
             )
             Text(
                 text = when {
-                    isRefreshing -> if (isId) "MENYINKRONKAN SUMBER TERBUKA…" else "SYNCING OPEN WIRES…"
-                    liveCount > 0 -> if (isId) "$liveCount/5 SUMBER AKTIF · GDELT · ECB · WB · USGS · WIKI"
-                    else "$liveCount/5 LIVE WIRES · GDELT · ECB · WB · USGS · WIKI"
-                    activeCount > 0 -> if (isId) "$activeCount/5 TERSIMPAN OFFLINE · KETUK UNTUK DETAIL"
-                    else "$activeCount/5 CACHED OFFLINE · TAP FOR SOURCES"
-                    else -> if (isId) "SUMBER DATA TERBUKA · KETUK UNTUK PERIKSA"
-                    else "PUBLIC DATA WIRES · TAP TO INSPECT"
+                    isRefreshing -> if (isId) "MENGAMBIL BERITA OPEN-SOURCE…" else "FETCHING OPEN-SOURCE NEWS…"
+                    liveCount > 0 -> if (isId) "$liveCount/${visibleWireSources.size} SUMBER OPEN-SOURCE AKTIF · GDELT · CC-BY · GOV · WB"
+                    else "$liveCount/${visibleWireSources.size} OPEN-SOURCE WIRES LIVE · GDELT · CC-BY · GOV · WB"
+                    activeCount > 0 -> if (isId) "$activeCount/${visibleWireSources.size} TERSIMPAN OFFLINE · KETUK UNTUK DETAIL"
+                    else "$activeCount/${visibleWireSources.size} CACHED OFFLINE · TAP FOR SOURCES"
+                    else -> if (isId) "SUMBER OPEN-SOURCE · KETUK UNTUK MUAT ULANG"
+                    else "OPEN-SOURCE WIRES · TAP TO REFRESH"
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = p.inkMuted,

@@ -179,7 +179,7 @@ fun MeridianApp(
         }
     }
 
-    // Long-form Original Editorial Article Reader (Phase 2 Demonstration Edition)
+    // Long-form Original & Live Online Editorial Article Reader
     state.inspectedEditorialArticle?.let { article ->
         EditorialArticleReaderSheet(
             language = state.language,
@@ -188,7 +188,11 @@ fun MeridianApp(
             fontScaleStep = state.articleReader.fontScaleStep,
             onAdjustFontScale = viewModel::adjustReaderFontScale,
             onToggleSave = { viewModel.toggleSavedEditorial(article.id) },
-            onDismiss = viewModel::closeEditorialArticle
+            onDismiss = viewModel::closeEditorialArticle,
+            onOpenFullReader = { liveNews ->
+                viewModel.closeEditorialArticle()
+                viewModel.openLiveArticle(liveNews)
+            }
         )
     }
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
+
 from app.adapters.base import SourceAdapter
 from app.schemas import EpistemicClass, NormalizedDocument, SourceCategory
 
@@ -17,45 +19,85 @@ class IndonesiaOfficialAdapter(SourceAdapter):
     base_url = "https://www.bi.go.id"
 
     async def fetch_recent(self, limit: int = 10) -> list[NormalizedDocument]:
-        payload = await self.safe_get_json(
-            "https://api.gdeltproject.org/api/v2/doc/doc",
-            params={
-                "query": '(APBN OR "Bank Indonesia" OR DPR OR Kemenkeu OR BPS OR inflasi) sourcelang:indonesian',
-                "mode": "ArtList",
-                "maxrecords": limit,
-                "sort": "DateDesc",
-                "format": "json",
-            },
-        )
-        if not isinstance(payload, dict):
-            return []
-
+        # 100% Open-Source / Open-Data Indonesia sources:
+        # Global Voices Indonesia (CC-BY 3.0) + The Conversation Indonesia (CC-BY-ND) + GDELT DOC 2.0
         now = self.utc_now()
         docs: list[NormalizedDocument] = []
-        for item in payload.get("articles", []):
-            if not isinstance(item, dict):
-                continue
-            url = str(item.get("url", "")).strip()
-            title = str(item.get("title", "")).strip()
-            if not url.startswith("https://") or len(title) < 12:
-                continue
-            domain = str(item.get("domain", "indonesia")).strip()
-            docs.append(
-                NormalizedDocument(
-                    source_id=self.source_id,
-                    url=url,
-                    canonical_title=title,
-                    original_language="id",
-                    doc_type="POLICY_REPORT",
-                    institution_name=f"Indonesia Policy Wire ({domain})",
-                    published_at=None,
-                    retrieved_at=now,
-                    content_hash_sha256=self.sha256_text(f"{url}|{title}"),
-                    excerpt=title,
-                    epistemic_default=EpistemicClass.VERIFIED_FACT,
-                    institutional_status="PUBLISHED",
+        seen_urls: set[str] = set()
+
+        # 1. Global Voices Indonesia (CC-BY 3.0)
+        try:
+            xml_text = await self.safe_get_text("https://id.globalvoices.org/feed/")
+            root = ET.fromstring(xml_text)
+            for item in root.findall(".//item"):
+                if len(docs) >= limit:
+                    break
+                url = (item.findtext("link") or "").strip()
+                title = (item.findtext("title") or "").strip()
+                desc = (item.findtext("description") or "").strip()
+                if not url.startswith("https://") or len(title) < 12 or url in seen_urls:
+                    continue
+                seen_urls.add(url)
+                docs.append(
+                    NormalizedDocument(
+                        source_id=self.source_id,
+                        url=url,
+                        canonical_title=title,
+                        original_language="id",
+                        doc_type="OPEN_SOURCE_REPORT",
+                        institution_name="Global Voices Indonesia (CC-BY 3.0)",
+                        published_at=None,
+                        retrieved_at=now,
+                        content_hash_sha256=self.sha256_text(f"{url}|{title}"),
+                        excerpt=(desc or title)[:500],
+                        epistemic_default=EpistemicClass.VERIFIED_FACT,
+                        institutional_status="PUBLISHED_CC_BY",
+                    )
                 )
-            )
+        except Exception:  # noqa: BLE001
+            pass
+
+        # 2. GDELT DOC 2.0 (Open Data — Bahasa Indonesia)
+        if len(docs) < limit:
+            try:
+                payload = await self.safe_get_json(
+                    "https://api.gdeltproject.org/api/v2/doc/doc",
+                    params={
+                        "query": '(APBN OR "Bank Indonesia" OR DPR OR Kemenkeu OR BPS OR inflasi) sourcelang:indonesian',
+                        "mode": "ArtList",
+                        "maxrecords": limit - len(docs),
+                        "sort": "DateDesc",
+                        "format": "json",
+                    },
+                )
+                if isinstance(payload, dict):
+                    for item in payload.get("articles", []):
+                        if not isinstance(item, dict):
+                            continue
+                        url = str(item.get("url", "")).strip()
+                        title = str(item.get("title", "")).strip()
+                        if not url.startswith("https://") or len(title) < 12 or url in seen_urls:
+                            continue
+                        seen_urls.add(url)
+                        domain = str(item.get("domain", "indonesia")).strip()
+                        docs.append(
+                            NormalizedDocument(
+                                source_id=self.source_id,
+                                url=url,
+                                canonical_title=title,
+                                original_language="id",
+                                doc_type="OPEN_DATA_INDEX",
+                                institution_name=f"GDELT DOC 2.0 ({domain})",
+                                published_at=None,
+                                retrieved_at=now,
+                                content_hash_sha256=self.sha256_text(f"{url}|{title}"),
+                                excerpt=title,
+                                epistemic_default=EpistemicClass.VERIFIED_FACT,
+                                institutional_status="GDELT_INDEXED",
+                            )
+                        )
+            except Exception:  # noqa: BLE001
+                pass
         return docs
 
 

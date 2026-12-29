@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -32,6 +33,9 @@ import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -58,7 +63,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.example.data.catalog.DemoEditionCatalog
+import com.example.data.remote.FeedSourceId
+import com.example.data.remote.FeedStatus
 import com.example.data.remote.LiveNewsArticle
 import com.example.domain.AppLanguage
 import com.example.domain.BriefingEnvironment
@@ -66,15 +72,19 @@ import com.example.domain.CadenceFilter
 import com.example.domain.EditionCycle
 import com.example.domain.EditorialArticle
 import com.example.domain.EditorialVideoBriefing
+import com.example.domain.ObservationSeries
+import com.example.domain.ObservationStatus
 import com.example.ui.MeridianUiState
 import com.example.ui.components.BroadsheetNavTab
 import com.example.ui.components.CategoryKicker
 import com.example.ui.components.DoubleHairlineRule
+import com.example.ui.components.EditorialDropCapText
 import com.example.ui.components.EditorialFilterChip
-import com.example.ui.components.EditorialPaperBox
+import com.example.ui.components.EditorialFolioBand
+import com.example.ui.components.EditorialIndexNumber
 import com.example.ui.components.EditorialStamp
+import com.example.ui.components.FullBleedInkBand
 import com.example.ui.components.HairlineDivider
-import com.example.ui.components.InvertedEditorialBox
 import com.example.ui.components.LanguageSwitchBar
 import com.example.ui.components.OpenSourceStatusBar
 import com.example.ui.components.VerifiedSeriesChartCard
@@ -99,8 +109,10 @@ private fun accentColorFor(key: String, p: RailyPaperTokens): Color = when (key)
 
 /**
  * Primary Destination 1: BRIEFING
- * Finite morning/8-hour reading experience with strictly separated General & Personal environments,
- * Harian / Bulanan cadence filter, verified Vico visualizations, curated Video Briefing, and finite colophon.
+ * True editorial broadsheet layout — zero card-stack UI.
+ * Alternates full-bleed tinted folio masthead, full-bleed editorial photography lead with drop-cap,
+ * hairline-divided 2-column print spreads, tinted numbered dispatch bands, open Vico charts,
+ * and full-bleed deep espresso ink feature spreads directly on textured archival newsprint.
  */
 @Composable
 fun BriefingScreen(
@@ -142,35 +154,95 @@ fun BriefingScreen(
         SimpleDateFormat("EEEE, d MMM yyyy", locale).format(Date())
     }
 
-    val allDemoArticles = remember(state.openSource) {
-        DemoEditionCatalog.buildArticles(state.openSource)
+    val liveEnvArticles = remember(
+        state.openSource.liveGeneralArticles,
+        state.openSource.livePersonalArticles,
+        state.briefingEnvironment,
+        lang
+    ) {
+        val raw = if (state.briefingEnvironment == BriefingEnvironment.GENERAL) {
+            state.openSource.liveGeneralArticles
+        } else {
+            state.openSource.livePersonalArticles
+        }
+        val preferredTag = if (isId) "id" else "en"
+        val preferred = raw.filter { it.languageTag == preferredTag || it.languageTag == "both" }
+        val secondary = raw.filter { it.languageTag != preferredTag && it.languageTag != "both" }
+        preferred + secondary
     }
 
-    val filteredArticles = remember(allDemoArticles, state.briefingEnvironment, state.selectedCadence, state.searchQuery) {
+    val hasLiveArticles = liveEnvArticles.isNotEmpty()
+    val liveFeedStatus = state.openSource.feedStates[FeedSourceId.LIVE_EDITORIAL]?.status ?: FeedStatus.IDLE
+    val liveSyncTimeLabel = remember(state.openSource.liveEditionFetchedAtMillis) {
+        state.openSource.liveEditionFetchedAtMillis?.let { ts ->
+            SimpleDateFormat("HH:mm 'WIB'", Locale.forLanguageTag("id-ID")).format(Date(ts))
+        }
+    }
+
+    val activeSourceArticles = liveEnvArticles
+
+    val filteredArticles = remember(activeSourceArticles, state.briefingEnvironment, state.selectedCadence, state.searchQuery) {
         val q = state.searchQuery.trim()
-        allDemoArticles.filter { article ->
+        val envFiltered = activeSourceArticles.filter { article ->
             val envMatch = article.environment == state.briefingEnvironment
             val cadenceMatch = state.selectedCadence == null || article.cadence == state.selectedCadence
             val queryMatch = q.isBlank() ||
                 article.headlineId.contains(q, ignoreCase = true) ||
                 article.headlineEn.contains(q, ignoreCase = true) ||
+                article.subheadlineId.contains(q, ignoreCase = true) ||
                 article.institutionBadge.contains(q, ignoreCase = true) ||
                 article.pillarId.contains(q, ignoreCase = true)
             envMatch && cadenceMatch && queryMatch
         }
+        if (envFiltered.isEmpty() && state.selectedCadence != null && q.isBlank() && hasLiveArticles) {
+            activeSourceArticles.filter { it.environment == state.briefingEnvironment }
+        } else {
+            envFiltered
+        }
     }
 
     val totalReadMinutes = remember(filteredArticles) {
-        filteredArticles.sumOf { it.readMinutes }.coerceAtLeast(5)
+        filteredArticles.sumOf { it.readMinutes }.coerceAtLeast(3)
     }
 
+    // Editorial print choreography (100% live open-source articles):
+    // 1) Lead Full-Bleed Spread
+    // 2) First 4 articles -> 2-column hairline print spread
+    // 3) Next 4 articles -> Edge-to-edge tinted parchment Numbered Dispatch Band (01–04)
+    // 4) Next 1 article -> Full-bleed Deep Espresso Ink Feature Spread
+    // 5) Remaining articles -> Open typographic wire list on paper
     val leadArticle = filteredArticles.firstOrNull()
-    val twoColPairs = filteredArticles.drop(1).chunked(2)
-    val spotlightVizArticle = filteredArticles.firstOrNull { it.visualization != null }
-    val featuredVideo = if (state.briefingEnvironment == BriefingEnvironment.GENERAL) {
-        DemoEditionCatalog.curatedVideos.first()
-    } else {
-        DemoEditionCatalog.curatedVideos.last()
+    val twoColPairs = filteredArticles.drop(1).take(4).chunked(2)
+    val bandDispatches = filteredArticles.drop(5).take(4)
+    val inkFeatureArticle = filteredArticles.drop(9).firstOrNull()
+    val tailDispatches = filteredArticles.drop(10)
+
+    val liveChartSeries: Pair<ObservationSeries, String>? = remember(state.openSource.fx, state.openSource.worldBankSeries, state.briefingEnvironment, isId) {
+        val wbCpi = state.openSource.worldBankSeries[27]
+        val wbGdp = state.openSource.worldBankSeries[39]
+        val fx = state.openSource.fx
+        when {
+            state.briefingEnvironment == BriefingEnvironment.GENERAL && fx != null && fx.idr30DayPoints.size >= 2 -> {
+                val series = ObservationSeries(
+                    title = if (isId) "Kurs USD / IDR Harian (ECB)" else "Daily USD / IDR Exchange Rate (ECB)",
+                    unit = "IDR",
+                    referencePeriod = "${fx.idr30DayPoints.first().label} – ${fx.idr30DayPoints.last().label}",
+                    publicationDate = "ECB ${fx.date}",
+                    source = "Frankfurter API (ECB)",
+                    status = ObservationStatus.OFFICIAL,
+                    currentValueDisplay = String.format(Locale.US, "%,.0f", fx.usdToIdr),
+                    previousValueDisplay = String.format(Locale.US, "%,.0f", fx.idr30DayPoints[fx.idr30DayPoints.lastIndex - 1].value),
+                    baselineLabel = if (isId) "Kurs referensi resmi Bank Sentral Eropa (${fx.date})" else "Official ECB reference cross-rate (${fx.date})",
+                    interpretation = if (isId) "Data nilai tukar live yang diambil langsung dari Frankfurter API (ECB)." else "Live official exchange rate series fetched from Frankfurter API (ECB).",
+                    methodology = "ECB daily reference rates via api.frankfurter.app.",
+                    points = fx.idr30DayPoints
+                )
+                series to "Frankfurter API (ECB), ${fx.date}"
+            }
+            wbCpi != null -> wbCpi to "World Bank Open Data v2 (${wbCpi.publicationDate})"
+            wbGdp != null -> wbGdp to "World Bank Open Data v2 (${wbGdp.publicationDate})"
+            else -> null
+        }
     }
 
     val liveGdeltArticles = remember(lang, state.openSource.gdeltArticles, state.openSource.gdeltArticlesId) {
@@ -183,17 +255,22 @@ fun BriefingScreen(
             .fillMaxSize()
             .testTag("general_list"),
         contentPadding = PaddingValues(
-            top = contentPadding.calculateTopPadding() + 6.dp,
-            bottom = contentPadding.calculateBottomPadding() + 28.dp,
-            start = 18.dp,
-            end = 18.dp
+            top = contentPadding.calculateTopPadding(),
+            bottom = contentPadding.calculateBottomPadding() + 28.dp
         )
     ) {
-        // 1. Broadsheet Newspaper Masthead
-        item {
-            Column(modifier = Modifier.fillMaxWidth()) {
+        // 1. FULL-BLEED TINTED ARCHIVAL MASTHEAD
+        item(key = "masthead") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(p.paperElevated.copy(alpha = if (p.isDark) 0.72f else 0.65f))
+            ) {
+                // Top utility folio rail
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -208,8 +285,8 @@ fun BriefingScreen(
                             modifier = Modifier.testTag("language_toggle")
                         )
                         Text(
-                            text = headerDate,
-                            style = MaterialTheme.typography.labelSmall,
+                            text = headerDate.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
                             color = p.inkSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -220,7 +297,7 @@ fun BriefingScreen(
                         IconButton(
                             onClick = onToggleBedtime,
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(36.dp)
                                 .testTag("edition_mood_toggle")
                         ) {
                             Icon(
@@ -235,7 +312,7 @@ fun BriefingScreen(
                                 searchExpanded = !searchExpanded
                                 if (!searchExpanded) onSearchChange("")
                             },
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
                                 imageVector = if (searchExpanded) Icons.Outlined.Close else Icons.Outlined.Search,
@@ -247,35 +324,49 @@ fun BriefingScreen(
                     }
                 }
 
-                Text(
-                    text = "The Raily",
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 36.sp,
-                        lineHeight = 38.sp,
-                        letterSpacing = (-0.8).sp
-                    ),
-                    color = p.mastheadRed,
-                    textAlign = TextAlign.Center,
+                HairlineDivider(color = p.rule.copy(alpha = 0.7f))
+
+                // Monumental Broadsheet Nameplate
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 2.dp, bottom = 3.dp)
-                )
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "The Raily",
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 42.sp,
+                            lineHeight = 44.sp,
+                            letterSpacing = (-1.1).sp
+                        ),
+                        color = p.mastheadRed,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "◆  ${if (isId) currentCycle.labelId.uppercase() else currentCycle.labelEn.uppercase()} · ${currentCycle.timeWib} · ~$totalReadMinutes ${if (isId) "MNT BACA" else "MIN READ"}  ◆",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.0.sp),
+                        color = p.inkMuted,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
-                Text(
-                    text = "${if (isId) currentCycle.labelId.uppercase() else currentCycle.labelEn.uppercase()} · ${currentCycle.timeWib} · ~$totalReadMinutes ${if (isId) "MNT BACA" else "MIN READ"}",
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.9.sp),
-                    color = p.inkMuted,
-                    textAlign = TextAlign.Center,
+                // Heavy classic printer's double rule
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 8.dp)
+                        .height(2.5.dp)
+                        .background(p.ruleStrong)
                 )
-
-                DoubleHairlineRule(strongTop = true)
+                Spacer(Modifier.height(2.5.dp))
+                HairlineDivider(color = p.ruleStrong.copy(alpha = 0.45f))
 
                 // Strictly Separated Editorial Environments: General vs Personal
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -299,72 +390,73 @@ fun BriefingScreen(
 
                 HairlineDivider(color = p.ruleStrong.copy(alpha = 0.35f))
 
-                // Non-weather live data wire bar
+                // Compact live wire status rail
                 OpenSourceStatusBar(
                     language = lang,
                     feedStates = state.openSource.feedStates,
                     isRefreshing = state.isRefreshingFeeds,
                     onRefresh = onRefreshFeeds,
-                    onOpenDetails = onOpenSourcesSheet
+                    onOpenDetails = onOpenSourcesSheet,
+                    modifier = Modifier.padding(horizontal = 20.dp)
                 )
-                HairlineDivider()
+                HairlineDivider(color = p.ruleStrong.copy(alpha = 0.4f))
             }
         }
 
-        // Expandable Search Input
-        item {
+        // Expandable Typographic Search Strip (Full-bleed recessed strip, no rounded card)
+        item(key = "search_bar") {
             AnimatedVisibility(visible = searchExpanded) {
-                Column(modifier = Modifier.padding(top = 12.dp)) {
-                    EditorialPaperBox(
-                        elevated = true,
-                        borderColor = p.ruleStrong.copy(alpha = 0.5f),
-                        contentPadding = 12.dp,
-                        modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(p.paperDeep.copy(alpha = 0.65f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(Icons.Outlined.Search, contentDescription = null, tint = p.inkMuted, modifier = Modifier.size(17.dp))
-                            BasicTextField(
-                                value = state.searchQuery,
-                                onValueChange = onSearchChange,
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = p.inkPrimary),
-                                cursorBrush = SolidColor(p.mastheadRed),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("general_search_input"),
-                                decorationBox = { inner ->
-                                    if (state.searchQuery.isEmpty()) {
-                                        Text(
-                                            if (isId) "Cari Kongres AS, Tiongkok, Maine, APBN, buku, AI…"
-                                            else "Search US Congress, China, Maine, APBN, books, AI…",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = p.inkMuted
-                                        )
-                                    }
-                                    inner()
+                        Icon(Icons.Outlined.Search, contentDescription = null, tint = p.mastheadRed, modifier = Modifier.size(18.dp))
+                        BasicTextField(
+                            value = state.searchQuery,
+                            onValueChange = onSearchChange,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = p.inkPrimary),
+                            cursorBrush = SolidColor(p.mastheadRed),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("general_search_input"),
+                            decorationBox = { inner ->
+                                if (state.searchQuery.isEmpty()) {
+                                    Text(
+                                        if (isId) "Cari Kongres AS, Tiongkok, Indonesia, ekonomi, AI…"
+                                        else "Search US Congress, China, Indonesia, economy, AI…",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = p.inkMuted
+                                    )
                                 }
-                            )
-                            if (state.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { onSearchChange("") }, modifier = Modifier.size(28.dp)) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "Clear", tint = p.inkMuted, modifier = Modifier.size(16.dp))
-                                }
+                                inner()
+                            }
+                        )
+                        if (state.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchChange("") }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Outlined.Close, contentDescription = "Clear", tint = p.inkMuted, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
+                    HairlineDivider(color = p.ruleStrong.copy(alpha = 0.4f))
                 }
             }
         }
 
-        // 2. Editorial Orientation + Strictly Daily / Monthly Filter Bar
-        item {
+        // 2. Editorial Orientation & Harian / Bulanan Ribbon (Directly on textured paper)
+        item(key = "orientation_bar") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 10.dp),
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
@@ -372,12 +464,31 @@ fun BriefingScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    EditorialStamp(
-                        text = if (isId) "EDISI DEMONSTRASI · FASE 2" else "DEMONSTRATION EDITION · PHASE 2",
-                        accentColor = p.accentOchre,
-                        backgroundColor = p.accentOchreBg
-                    )
-                    // Strictly Harian & Bulanan filter chips only (confirmed A3)
+                    when {
+                        hasLiveArticles && liveFeedStatus == FeedStatus.LIVE -> EditorialStamp(
+                            text = if (isId) "EDISI LANGSUNG · ${liveSyncTimeLabel ?: "ONLINE"}"
+                            else "LIVE ONLINE · ${liveSyncTimeLabel ?: "SYNCED"}",
+                            accentColor = p.accentLive,
+                            backgroundColor = p.accentLiveBg
+                        )
+                        hasLiveArticles -> EditorialStamp(
+                            text = if (isId) "ONLINE · CACHE ${liveSyncTimeLabel ?: ""}".trim()
+                            else "ONLINE · CACHED ${liveSyncTimeLabel ?: ""}".trim(),
+                            accentColor = p.accentWorld,
+                            backgroundColor = p.worldBg
+                        )
+                        liveFeedStatus == FeedStatus.LOADING || state.isRefreshingFeeds -> EditorialStamp(
+                            text = if (isId) "MEMUAT BERITA ONLINE…" else "FETCHING LIVE NEWS…",
+                            accentColor = p.accentWorld,
+                            backgroundColor = p.worldBg
+                        )
+                        else -> EditorialStamp(
+                            text = if (isId) "OFFLINE · KETUK MUAT ULANG" else "OFFLINE · TAP REFRESH",
+                            accentColor = p.mastheadRed,
+                            backgroundColor = p.mastheadRedBg
+                        )
+                    }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CadenceFilter.entries.forEach { cadence ->
                             EditorialFilterChip(
@@ -393,11 +504,11 @@ fun BriefingScreen(
 
                 Text(
                     text = if (state.briefingEnvironment == BriefingEnvironment.GENERAL) {
-                        if (isId) "Apa yang terjadi di dunia, institusi mana yang bertanggung jawab, bagaimana mekanismenya, dan mengapa itu penting hari ini."
-                        else "What changed in the world, which institutions are responsible, how the mechanism works, and why it matters."
+                        if (isId) "“Apa yang berubah di dunia hari ini, lembaga mana yang bertindak, bagaimana mekanismenya, dan di mana sumber aslinya.”"
+                        else "“What changed in the world today, which institutions acted, how the mechanism works, and where the primary record lives.”"
                     } else {
-                        if (isId) "Esai intelektual terpilih mengenai ekonomi politik, sejarah institusi, buku, data, teknologi, budaya, dan temuan lintas disiplin."
-                        else "Curated intellectual journalism across political economy, institutional history, books, charts, technology, culture, and serendipity."
+                        if (isId) "“Esai intelektual dan riset mendalam lintas ekonomi politik, sejarah institusi, filsafat, teknologi, dan kebudayaan.”"
+                        else "“In-depth essays and scholarly reporting across political economy, institutional history, philosophy, technology, and culture.”"
                     },
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = NewsreaderSerif,
@@ -406,25 +517,87 @@ fun BriefingScreen(
                     ),
                     color = p.inkSecondary
                 )
-                HairlineDivider()
+            }
+            HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
+        }
+
+        // 2b. Live Loading State or Honest Offline Retry Band (100% Open-Source Only — ZERO Dummy Data!)
+        if (!hasLiveArticles) {
+            item(key = "live_status_band") {
+                EditorialFolioBand(topStrongRule = false, verticalPadding = 24.dp) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (state.isRefreshingFeeds || liveFeedStatus == FeedStatus.LOADING) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(26.dp),
+                                strokeWidth = 2.4.dp,
+                                color = p.mastheadRed
+                            )
+                            Text(
+                                text = if (isId) "Mengambil berita langsung dari sumber open-source…"
+                                else "Fetching live news exclusively from open-source wires…",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = p.inkPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = "GDELT DOC 2.0 · Global Voices (CC-BY) · Wikinews · Federal Register · Congress.gov · The Conversation · Wikimedia",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = p.inkMuted,
+                                textAlign = TextAlign.Center
+                            )
+                        } else {
+                            Text(
+                                text = if (isId) "Belum berhasil mengambil berita open-source"
+                                else "Unable to reach open-source news feeds",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = p.inkPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = state.openSource.feedStates[FeedSourceId.LIVE_EDITORIAL]?.message
+                                    ?: if (isId) "Raily hanya menampilkan berita nyata dari sumber open-source (tanpa data dummy). Pastikan internet aktif lalu muat ulang."
+                                    else "Raily displays only real open-source news (no dummy data). Check your connection and retry.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.inkSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                            Button(
+                                onClick = onRefreshFeeds,
+                                shape = RoundedCornerShape(1.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = p.mastheadRed,
+                                    contentColor = p.onAccent
+                                )
+                            ) {
+                                Text(
+                                    text = if (isId) "MUAT ULANG BERITA OPEN-SOURCE" else "RETRY OPEN-SOURCE FETCH",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        // 3. Lead Feature Article (Full-Width Broadsheet Lead)
+        // 3. FULL-BLEED EDITORIAL LEAD SPREAD (Edge-to-edge photo + scrim + drop-cap deck, ZERO card border!)
         if (leadArticle != null) {
             item(key = "lead_${leadArticle.id}") {
-                LeadEditorialCard(
+                FullBleedLeadSpread(
                     language = lang,
                     article = leadArticle,
                     isSaved = state.savedEditorialIds.contains(leadArticle.id),
                     onRead = { onOpenEditorialArticle(leadArticle) },
                     onToggleSave = { onToggleSaveEditorial(leadArticle.id) }
                 )
-                HairlineDivider()
             }
         }
 
-        // 4. Remaining Curated Articles in 2-Column Broadsheet Grid (Hairline Vertical Divider)
+        // 4. OPEN 2-COLUMN BROADSHEET PRINT SPREAD (Directly on textured paper, razor-sharp vertical hairline)
         items(
             items = twoColPairs,
             key = { pair -> "grid_${pair.first().id}" }
@@ -434,92 +607,219 @@ fun BriefingScreen(
                 left = pair[0],
                 right = pair.getOrNull(1),
                 savedIds = state.savedEditorialIds,
-                onOpen = onOpenEditorialArticle
+                onOpen = onOpenEditorialArticle,
+                modifier = Modifier.padding(horizontal = 20.dp)
             )
-            HairlineDivider()
+            HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
         }
 
-        // 5. Inline Verified Data Journalism Spotlight (Vico Chart)
-        if (spotlightVizArticle?.visualization != null && state.searchQuery.isBlank()) {
-            item(key = "viz_spotlight_${spotlightVizArticle.id}") {
-                val viz = spotlightVizArticle.visualization
+        // 5. EDGE-TO-EDGE TINTED ARCHIVAL DISPATCH BAND (Giant tabular index numerals 01–04)
+        if (bandDispatches.isNotEmpty()) {
+            item(key = "numbered_dispatch_band") {
+                Spacer(Modifier.height(6.dp))
+                EditorialFolioBand(verticalPadding = 20.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            CategoryKicker(
+                                label = if (state.briefingEnvironment == BriefingEnvironment.GENERAL) {
+                                    if (isId) "Sorotan Institusi & Dunia" else "Institutional & World Dispatches"
+                                } else {
+                                    if (isId) "Pilihan Esai & Gagasan" else "Selected Essays & Ideas"
+                                },
+                                squareColor = p.mastheadRed
+                            )
+                            Text(
+                                text = if (isId) "Indeks Edisi Utama" else "Edition Dispatch Index",
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = p.inkPrimary
+                            )
+                        }
+                        Text(
+                            text = "01–${bandDispatches.size.toString().padStart(2, '0')}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = p.inkMuted
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    DoubleHairlineRule(strongTop = true)
+
+                    bandDispatches.forEachIndexed { idx, article ->
+                        NumberedDispatchRow(
+                            index = idx + 1,
+                            language = lang,
+                            article = article,
+                            isSaved = state.savedEditorialIds.contains(article.id),
+                            onClick = { onOpenEditorialArticle(article) }
+                        )
+                        if (idx != bandDispatches.lastIndex) {
+                            HairlineDivider(color = p.rule.copy(alpha = 0.85f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. OPEN LIVE VERIFIED DATA JOURNALISM SPREAD (No boxed card wrapper!)
+        if (liveChartSeries != null && state.searchQuery.isBlank()) {
+            item(key = "viz_spotlight_live") {
+                val (series, sourceCaption) = liveChartSeries
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 14.dp),
+                        .padding(horizontal = 20.dp, vertical = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    CategoryKicker(
+                        label = if (isId) "Jurnalisme Data Langsung · Terverifikasi" else "Live Verified Data Journalism",
+                        squareColor = p.accentLive,
+                        isLiveDot = true
+                    )
+                    VerifiedSeriesChartCard(
+                        series = series,
+                        accent = p.mastheadRed,
+                        isBarChart = false
+                    )
+                    Text(
+                        text = "${series.interpretation} ($sourceCaption)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.inkMuted
+                    )
+                }
+            }
+        }
+
+        // 7. FULL-BLEED DEEP ESPRESSO INK FEATURE SPREAD (100% Live Open-Source Spotlight!)
+        if (inkFeatureArticle != null && state.searchQuery.isBlank()) {
+            item(key = "ink_feature_${inkFeatureArticle.id}") {
+                FullBleedInkBand(
+                    accentBarColor = p.accentOchre,
+                    onClick = { onOpenEditorialArticle(inkFeatureArticle) }
+                ) {
+                    CategoryKicker(
+                        label = inkFeatureArticle.pillar(lang),
+                        squareColor = p.accentOchre
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = inkFeatureArticle.headline(lang),
+                        style = MaterialTheme.typography.displayMedium.copy(fontSize = 23.sp, lineHeight = 28.sp),
+                        color = p.invertedInk
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = inkFeatureArticle.institutionBadge,
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.7.sp),
+                        color = p.accentOchre
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = inkFeatureArticle.leadSummary(lang),
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 20.sp),
+                        color = p.invertedInkSoft,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    HairlineDivider(color = p.invertedRule)
+                    Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CategoryKicker(
-                            label = if (isId) "Visualisasi Data Terverifikasi" else "Verified Data Journalism",
-                            squareColor = p.accentWorld
-                        )
                         Text(
-                            text = if (isId) "BUKA ESAI →" else "OPEN ESSAY →",
+                            text = if (isId) "SUMBER TERBUKA · BACA LENGKAP" else "OPEN SOURCE · READ FULL DISPATCH",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = p.mastheadRed,
-                            modifier = Modifier.clickable { onOpenEditorialArticle(spotlightVizArticle) }
+                            color = p.accentOchre
                         )
+                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = p.accentOchre, modifier = Modifier.size(16.dp))
                     }
-                    VerifiedSeriesChartCard(
-                        series = viz.series,
-                        accent = p.mastheadRed,
-                        isBarChart = viz.isBarChart
+                }
+            }
+        }
+
+        // 8. REMAINING LIVE DISPATCHES DIRECTLY ON TEXTURED PAPER
+        if (tailDispatches.isNotEmpty()) {
+            item(key = "tail_heading") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 20.dp, bottom = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    CategoryKicker(
+                        label = if (isId) "Laporan Lanjutan · Sumber Terbuka" else "Further Dispatches · Open Wires",
+                        squareColor = p.accentNavy
                     )
                     Text(
-                        text = "${viz.caption(lang)} (${viz.sourceName}, ${viz.dataDate})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = p.inkMuted
+                        text = if (isId) "Kawat Berita & Riset Tambahan" else "Additional Reporting",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = p.inkPrimary
                     )
+                    Spacer(Modifier.height(4.dp))
+                    HairlineDivider(color = p.ruleStrong.copy(alpha = 0.45f))
                 }
-                HairlineDivider()
+            }
+            itemsIndexed(
+                items = tailDispatches,
+                key = { _, art -> "tail_${art.id}" }
+            ) { idx, article ->
+                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    NumberedDispatchRow(
+                        index = idx + 5,
+                        language = lang,
+                        article = article,
+                        isSaved = state.savedEditorialIds.contains(article.id),
+                        onClick = { onOpenEditorialArticle(article) }
+                    )
+                    HairlineDivider()
+                }
             }
         }
 
-        // 6. Curated Video Briefing Module (Permission-Safe Official Source Link + Indonesian Context)
-        if (state.searchQuery.isBlank()) {
-            item(key = "video_${featuredVideo.id}") {
-                Spacer(Modifier.height(14.dp))
-                VideoBriefingCard(language = lang, video = featuredVideo)
-                Spacer(Modifier.height(14.dp))
-            }
-        }
-
-        // 7. Live Open-Source Wire (GDELT DOC 2.0 — Real Live Headlines with Readability4J Reader)
+        // 9. Optional Supplementary GDELT Live Wire (only if GDELT responds)
         if (state.briefingEnvironment == BriefingEnvironment.GENERAL && liveGdeltArticles.isNotEmpty() && state.searchQuery.isBlank()) {
             item(key = "live_gdelt_strip") {
                 LiveGdeltWireModule(
                     language = lang,
                     articles = liveGdeltArticles.take(4),
-                    onOpenArticle = onOpenLiveArticle
+                    onOpenArticle = onOpenLiveArticle,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
                 )
             }
         }
 
-        // 8. Finite Edition Colophon ("Akhir Edisi" — Zero Infinite Scroll!)
+        // 10. CLASSIC BROADSHEET PRINTER'S COLOPHON ("Akhir Edisi" — Zero Infinite Scroll!)
         item(key = "edition_colophon") {
-            Spacer(Modifier.height(16.dp))
-            DoubleHairlineRule(strongTop = true)
+            Spacer(Modifier.height(14.dp))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 18.dp),
+                    .background(p.paperElevated.copy(alpha = 0.55f))
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                DoubleHairlineRule(strongTop = true)
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (isId) "AKHIR EDISI · ${currentCycle.timeWib}" else "END OF EDITION · ${currentCycle.timeWib}",
-                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
+                    text = "◆  ${if (isId) "AKHIR EDISI" else "END OF EDITION"} · ${currentCycle.timeWib}  ◆",
+                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold),
                     color = p.mastheadRed
                 )
                 Text(
-                    text = if (isId) "Anda telah menyelesaikan bacaan ${if (state.briefingEnvironment == BriefingEnvironment.GENERAL) "General" else "Personal"}. Pembaruan siklus 8 jam berikutnya dijadwalkan pukul $nextCycleTime."
-                    else "You have reached the end of this ${state.briefingEnvironment.labelEn} edition. Next 8-hour publication cycle: $nextCycleTime.",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = if (isId) "Anda telah menuntaskan bacaan ${if (state.briefingEnvironment == BriefingEnvironment.GENERAL) "General" else "Personal"}. Pembaruan siklus 8 jam berikutnya dijadwalkan pukul $nextCycleTime."
+                    else "You have completed this ${state.briefingEnvironment.labelEn} edition. Next 8-hour publication cycle: $nextCycleTime.",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = NewsreaderSerif,
+                        fontStyle = FontStyle.Italic,
+                        lineHeight = 19.sp
+                    ),
                     color = p.inkSecondary,
                     textAlign = TextAlign.Center
                 )
@@ -544,8 +844,13 @@ fun BriefingScreen(
     }
 }
 
+/**
+ * Full-bleed editorial lead spread — NO card box.
+ * Uses edge-to-edge photography with dramatic ink scrim when an image exists, or an authoritative
+ * crimson-ruled typographic broadsheet centerpiece, followed by a classic print drop-cap deck.
+ */
 @Composable
-private fun LeadEditorialCard(
+private fun FullBleedLeadSpread(
     language: AppLanguage,
     article: EditorialArticle,
     isSaved: Boolean,
@@ -560,71 +865,200 @@ private fun LeadEditorialCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onRead)
-            .padding(vertical = 14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CategoryKicker(
-                label = article.pillar(language),
-                squareColor = accent,
-                trailingText = "${article.readMinutes} ${if (isId) "mnt" else "min"}",
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = onToggleSave, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    imageVector = if (isSaved) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
-                    contentDescription = "Save article",
-                    tint = if (isSaved) p.mastheadRed else p.inkMuted,
-                    modifier = Modifier.size(18.dp)
+        if (!article.imageUrl.isNullOrBlank()) {
+            // Edge-to-edge full-bleed hero photograph with dramatic bottom editorial scrim
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 10.5f)
+                    .background(p.invertedBg)
+            ) {
+                AsyncImage(
+                    model = article.imageUrl,
+                    contentDescription = article.headline(language),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Black.copy(alpha = 0.10f),
+                                    0.42f to Color.Black.copy(alpha = 0.28f),
+                                    1.0f to Color(0xFF14110E).copy(alpha = 0.92f)
+                                )
+                            )
+                        )
+                )
+                // Top-right bookmark button subtly floating on hero plate
+                IconButton(
+                    onClick = onToggleSave,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(Color(0xFF14110E).copy(alpha = 0.55f))
+                ) {
+                    Icon(
+                        imageVector = if (isSaved) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = "Save article",
+                        tint = if (isSaved) Color(0xFFE05752) else Color(0xFFFAF5E8),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                // Bottom overlaid editorial title block
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .height(2.dp)
+                                .background(Color(0xFFE05752))
+                        )
+                        Text(
+                            text = "${article.pillar(language).uppercase()} · ${article.readMinutes} ${if (isId) "MNT" else "MIN"}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.0.sp
+                            ),
+                            color = Color(0xFFEBD9C0)
+                        )
+                    }
+                    Text(
+                        text = article.headline(language),
+                        style = MaterialTheme.typography.displayMedium.copy(
+                            fontSize = 26.sp,
+                            lineHeight = 31.sp
+                        ),
+                        color = Color(0xFFFAF5E8)
+                    )
+                }
+            }
+
+            // Editorial Drop-Cap deck & dateline directly on the archival paper below the plate
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                EditorialDropCapText(
+                    text = article.leadSummary(language),
+                    accentDropCap = p.mastheadRed
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = article.institutionBadge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.inkMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = if (isId) "BACA LENGKAP →" else "READ DISPATCH →",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp),
+                        color = p.mastheadRed
+                    )
+                }
+            }
+        } else {
+            // Authoritative Typographic Broadsheet Centerpiece (when official filing has no photo)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(accent)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CategoryKicker(
+                            label = article.pillar(language),
+                            squareColor = accent,
+                            trailingText = "${article.readMinutes} ${if (isId) "mnt" else "min"}",
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = onToggleSave, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                imageVector = if (isSaved) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                                contentDescription = "Save article",
+                                tint = if (isSaved) p.mastheadRed else p.inkMuted,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = article.headline(language),
+                        style = MaterialTheme.typography.displayMedium.copy(
+                            fontSize = 28.sp,
+                            lineHeight = 33.sp
+                        ),
+                        color = p.inkPrimary
+                    )
+                    EditorialDropCapText(
+                        text = article.leadSummary(language),
+                        accentDropCap = accent
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = article.institutionBadge,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.inkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (isId) "BACA LENGKAP →" else "READ FULL →",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = p.mastheadRed
+                        )
+                    }
+                }
             }
         }
 
-        Spacer(Modifier.height(4.dp))
-
-        Text(
-            text = article.headline(language),
-            style = MaterialTheme.typography.displayMedium.copy(
-                fontSize = 25.sp,
-                lineHeight = 30.sp
-            ),
-            color = p.inkPrimary
+        HairlineDivider(
+            color = p.ruleStrong.copy(alpha = 0.45f),
+            modifier = Modifier.padding(horizontal = 20.dp)
         )
-
-        Spacer(Modifier.height(6.dp))
-
-        Text(
-            text = article.leadSummary(language),
-            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
-            color = p.inkSecondary
-        )
-
-        Spacer(Modifier.height(10.dp))
-
-        // Institutional & Legislative/Executive status cue
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = article.institutionBadge,
-                style = MaterialTheme.typography.labelSmall,
-                color = p.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = if (isId) "BACA LENGKAP & SUMBER →" else "READ FULL BRIEFING →",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = p.mastheadRed
-            )
-        }
     }
 }
 
@@ -634,10 +1068,11 @@ private fun TwoColumnEditorialGridRow(
     left: EditorialArticle,
     right: EditorialArticle?,
     savedIds: Set<String>,
-    onOpen: (EditorialArticle) -> Unit
+    onOpen: (EditorialArticle) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
     ) {
@@ -649,10 +1084,10 @@ private fun TwoColumnEditorialGridRow(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .padding(top = 12.dp, bottom = 12.dp, end = 10.dp)
+                .padding(top = 14.dp, bottom = 14.dp, end = 12.dp)
         )
 
-        VerticalHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
+        VerticalHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
 
         if (right != null) {
             CompactArticleColumnCell(
@@ -663,7 +1098,7 @@ private fun TwoColumnEditorialGridRow(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(top = 12.dp, bottom = 12.dp, start = 10.dp)
+                    .padding(top = 14.dp, bottom = 14.dp, start = 12.dp)
             )
         } else {
             Spacer(Modifier.weight(1f))
@@ -687,8 +1122,20 @@ private fun CompactArticleColumnCell(
         modifier = modifier.clickable(onClick = onClick),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             CategoryKicker(label = article.pillar(language), squareColor = accent)
+            if (!article.imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = article.imageUrl,
+                    contentDescription = article.headline(language),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 10f)
+                        .background(p.paperElevated)
+                        .border(0.6.dp, p.rule)
+                )
+            }
             Text(
                 text = article.headline(language),
                 style = MaterialTheme.typography.headlineSmall.copy(
@@ -714,10 +1161,12 @@ private fun CompactArticleColumnCell(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "${article.readMinutes} ${if (isId) "mnt" else "min"} · ${article.alternativeLinks.size} ${if (isId) "sumber" else "sources"}",
+                text = article.publishedAtDisplay ?: "${article.readMinutes} ${if (isId) "mnt" else "min"}",
                 style = MaterialTheme.typography.labelSmall,
                 color = p.inkMuted,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
             if (isSaved) {
                 Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = p.mastheadRed, modifier = Modifier.size(13.dp))
@@ -726,6 +1175,80 @@ private fun CompactArticleColumnCell(
     }
 }
 
+@Composable
+private fun NumberedDispatchRow(
+    index: Int,
+    language: AppLanguage,
+    article: EditorialArticle,
+    isSaved: Boolean,
+    onClick: () -> Unit
+) {
+    val p = LocalRailyPaper.current
+    val accent = accentColorFor(article.accentKey, p)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 13.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        EditorialIndexNumber(
+            index = index,
+            color = accent.copy(alpha = 0.85f),
+            modifier = Modifier.width(34.dp)
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            CategoryKicker(label = article.pillar(language), squareColor = accent)
+            Text(
+                text = article.headline(language),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 16.5.sp,
+                    lineHeight = 21.sp
+                ),
+                color = p.inkPrimary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = article.institutionBadge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = p.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (isSaved) {
+                    Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = p.mastheadRed, modifier = Modifier.size(13.dp))
+                }
+            }
+        }
+        if (!article.imageUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = article.imageUrl,
+                contentDescription = article.headline(language),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .width(74.dp)
+                    .aspectRatio(4f / 3f)
+                    .background(p.paperDeep)
+                    .border(0.6.dp, p.rule)
+            )
+        }
+    }
+}
+
+/**
+ * Full-bleed deep espresso / midnight ink Video Briefing spread — breaks the paper canvas dramatically.
+ */
 @Composable
 fun VideoBriefingCard(
     language: AppLanguage,
@@ -736,10 +1259,10 @@ fun VideoBriefingCard(
     val isId = language == AppLanguage.ID
     val uriHandler = LocalUriHandler.current
 
-    InvertedEditorialBox(
-        modifier = modifier.fillMaxWidth(),
-        onClick = { runCatching { uriHandler.openUri(video.url) } },
-        contentPadding = 18.dp
+    FullBleedInkBand(
+        modifier = modifier,
+        accentBarColor = p.accentOchre,
+        onClick = { runCatching { uriHandler.openUri(video.url) } }
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -750,29 +1273,29 @@ fun VideoBriefingCard(
                 label = if (isId) "Video & Rekaman Resmi" else "Video & Official Briefing",
                 squareColor = p.accentOchre
             )
-            Icon(Icons.Outlined.PlayCircle, contentDescription = null, tint = p.accentOchre, modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.PlayCircle, contentDescription = null, tint = p.accentOchre, modifier = Modifier.size(22.dp))
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = video.title(language),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.displayMedium.copy(fontSize = 23.sp, lineHeight = 28.sp),
             color = p.invertedInk
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(5.dp))
         Text(
-            text = "${video.publisher} · ${video.durationLabel}",
-            style = MaterialTheme.typography.labelSmall,
+            text = "${video.publisher.uppercase()}  ·  ${video.durationLabel}",
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
             color = p.accentOchre
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = video.explanation(language),
-            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.sp),
+            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 20.sp),
             color = p.invertedInkSoft
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
         HairlineDivider(color = p.invertedRule)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -794,7 +1317,8 @@ fun VideoBriefingCard(
 private fun LiveGdeltWireModule(
     language: AppLanguage,
     articles: List<LiveNewsArticle>,
-    onOpenArticle: (LiveNewsArticle) -> Unit
+    onOpenArticle: (LiveNewsArticle) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val p = LocalRailyPaper.current
     val isId = language == AppLanguage.ID
@@ -803,7 +1327,7 @@ private fun LiveGdeltWireModule(
         ColorFilter.colorMatrix(matrix)
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         DoubleHairlineRule(strongTop = true)
         Spacer(Modifier.height(10.dp))
         Row(
@@ -864,8 +1388,7 @@ private fun LiveGdeltWireModule(
                         modifier = Modifier
                             .width(76.dp)
                             .aspectRatio(4f / 3f)
-                            .clip(RoundedCornerShape(1.dp))
-                            .border(0.75.dp, p.rule, RoundedCornerShape(1.dp))
+                            .border(0.6.dp, p.rule)
                             .background(p.paperElevated)
                     )
                 }

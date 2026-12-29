@@ -1,10 +1,17 @@
 package com.example.data.remote
 
 import com.example.domain.DataPoint
+import com.example.domain.EditorialArticle
 import com.example.domain.HistoricalEra
 import com.example.domain.ObservationSeries
 
 enum class FeedSourceId(val label: String, val provider: String, val license: String, val baseUrl: String) {
+    LIVE_EDITORIAL(
+        label = "Open News",
+        provider = "Open-Source News Wires (GDELT DOC 2.0, Global Voices CC-BY, Wikinews, Federal Register, Congress.gov, The Conversation CC-BY-ND, Wikimedia)",
+        license = "Open Data · CC-BY · Public Domain · No key",
+        baseUrl = "https://api.gdeltproject.org"
+    ),
     GDELT_NEWS(
         label = "GDELT 2.0",
         provider = "GDELT Project DOC 2.0 Global News API",
@@ -140,6 +147,9 @@ data class LiveOpenLibraryBook(
 )
 
 data class OpenSourceBundle(
+    val liveGeneralArticles: List<EditorialArticle> = emptyList(),
+    val livePersonalArticles: List<EditorialArticle> = emptyList(),
+    val liveEditionFetchedAtMillis: Long? = null,
     val gdeltArticles: List<LiveNewsArticle> = emptyList(),
     val gdeltArticlesId: List<LiveNewsArticle> = emptyList(),
     val fx: LiveFxData? = null,

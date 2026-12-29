@@ -23,5 +23,7 @@ metadata.json
 backend/.env
 backend/.venv/
 **/__pycache__/
+**/*.pyc
 *.pyc
 .pytest_cache/
+releases/
