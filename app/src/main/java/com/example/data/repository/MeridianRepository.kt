@@ -6,6 +6,7 @@ import com.example.data.local.InterestPrefEntity
 import com.example.data.local.MeridianDao
 import com.example.data.local.SavedBookEntity
 import com.example.data.local.SavedQuestionEntity
+import com.example.data.local.UserPrefEntity
 import com.example.data.remote.ArticleReaderExtractor
 import com.example.data.remote.ExtractedReaderArticle
 import com.example.data.remote.FeedSourceId
@@ -61,6 +62,10 @@ class MeridianRepository(private val dao: MeridianDao) {
 
     val interestEnabledMap: Flow<Map<String, Boolean>> = dao.observeInterestPrefs().map { list ->
         list.associate { it.topicId to it.enabled }
+    }
+
+    val userPrefsMap: Flow<Map<String, String>> = dao.observeUserPrefs().map { list ->
+        list.associate { it.prefKey to it.prefValue }
     }
 
     suspend fun loadCachedOpenSourceData() {
@@ -376,5 +381,9 @@ class MeridianRepository(private val dao: MeridianDao) {
 
     suspend fun setInterestEnabled(topicId: String, enabled: Boolean) {
         dao.upsertInterestPref(InterestPrefEntity(topicId = topicId, enabled = enabled))
+    }
+
+    suspend fun setUserPref(key: String, value: String) {
+        dao.upsertUserPref(UserPrefEntity(prefKey = key, prefValue = value))
     }
 }

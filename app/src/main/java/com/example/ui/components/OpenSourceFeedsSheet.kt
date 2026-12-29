@@ -17,7 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
@@ -268,7 +268,7 @@ fun OpenSourceFeedsSheet(
                             color = p.mastheadRed
                         )
                         Icon(
-                            Icons.Outlined.OpenInNew,
+                            Icons.AutoMirrored.Outlined.OpenInNew,
                             contentDescription = "Open endpoint",
                             tint = p.mastheadRed,
                             modifier = Modifier.size(13.dp)

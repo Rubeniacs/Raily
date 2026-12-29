@@ -20,9 +20,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -230,7 +230,7 @@ private fun OpenLibraryResultRow(
             Text("${book.author} · ${book.firstPublishYear}", style = MaterialTheme.typography.labelSmall, color = p.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(book.publisher, style = MaterialTheme.typography.labelSmall, color = p.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.Outlined.OpenInNew, contentDescription = "Open on Open Library", tint = p.mastheadRed, modifier = Modifier.size(15.dp))
+        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Open on Open Library", tint = p.mastheadRed, modifier = Modifier.size(15.dp))
     }
 }
 

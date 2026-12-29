@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "saved_questions")
@@ -48,6 +50,12 @@ data class ApiCacheEntity(
     @PrimaryKey val sourceKey: String,
     val rawJson: String,
     val fetchedAtMillis: Long
+)
+
+@Entity(tableName = "user_prefs")
+data class UserPrefEntity(
+    @PrimaryKey val prefKey: String,
+    val prefValue: String
 )
 
 @Dao
@@ -93,6 +101,12 @@ interface MeridianDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertApiCache(entity: ApiCacheEntity)
+
+    @Query("SELECT * FROM user_prefs")
+    fun observeUserPrefs(): Flow<List<UserPrefEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertUserPref(entity: UserPrefEntity)
 }
 
 @Database(
@@ -101,10 +115,11 @@ interface MeridianDao {
         SavedBookEntity::class,
         AlertRuleEntity::class,
         InterestPrefEntity::class,
-        ApiCacheEntity::class
+        ApiCacheEntity::class,
+        UserPrefEntity::class
     ],
-    version = 2,
-    exportSchema = false
+    version = 3,
+    exportSchema = true
 )
 abstract class MeridianDatabase : RoomDatabase() {
     abstract fun meridianDao(): MeridianDao
@@ -113,6 +128,23 @@ abstract class MeridianDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: MeridianDatabase? = null
 
+        /**
+         * Explicit non-destructive migration preserving all bookmarks, alert rules, and cached data.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `user_prefs` (
+                        `prefKey` TEXT NOT NULL,
+                        `prefValue` TEXT NOT NULL,
+                        PRIMARY KEY(`prefKey`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): MeridianDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -120,7 +152,7 @@ abstract class MeridianDatabase : RoomDatabase() {
                     MeridianDatabase::class.java,
                     "meridian_local.db"
                 )
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .addMigrations(MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

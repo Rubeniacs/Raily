@@ -16,9 +16,13 @@ import com.example.domain.AlertDomain
 import com.example.domain.AlertEngine
 import com.example.domain.AlertRuleConfig
 import com.example.domain.AlertSeverity
+import com.example.domain.AppDestination
 import com.example.domain.AppLanguage
+import com.example.domain.BriefingEnvironment
+import com.example.domain.CadenceFilter
 import com.example.domain.CandidateSignal
 import com.example.domain.DailyAlertEvaluation
+import com.example.domain.EditorialArticle
 import com.example.domain.ElectionRegion
 import com.example.domain.HistoricalEra
 import com.example.domain.Horizon
@@ -57,6 +61,10 @@ data class ArticleReaderUiState(
 
 data class MeridianUiState(
     val language: AppLanguage = AppLanguage.ID,
+    val destination: AppDestination = AppDestination.BRIEFING,
+    val briefingEnvironment: BriefingEnvironment = BriefingEnvironment.GENERAL,
+    val selectedCadence: CadenceFilter? = null,
+    val inspectedEditorialArticle: EditorialArticle? = null,
     val activeTab: PrimaryTab = PrimaryTab.GENERAL,
     val selectedHorizon: Horizon = Horizon.DAILY,
     val showPriorityOnly: Boolean = true,
@@ -108,10 +116,17 @@ data class MeridianUiState(
 
     val savedQuestions: List<MonitoringQuestion>
         get() = mergedQuestions.filter { savedQuestionIds.contains(it.id) }
+
+    val savedEditorialIds: Set<String>
+        get() = savedBookIds
 }
 
 private data class LocalUiFlags(
     val language: AppLanguage = AppLanguage.ID,
+    val destination: AppDestination = AppDestination.BRIEFING,
+    val briefingEnvironment: BriefingEnvironment = BriefingEnvironment.GENERAL,
+    val selectedCadence: CadenceFilter? = null,
+    val inspectedEditorialArticle: EditorialArticle? = null,
     val activeTab: PrimaryTab = PrimaryTab.GENERAL,
     val selectedHorizon: Horizon = Horizon.DAILY,
     val showPriorityOnly: Boolean = true,
@@ -137,6 +152,18 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
     private val readerState = MutableStateFlow(ArticleReaderUiState())
 
     init {
+        viewModelScope.launch {
+            repository.userPrefsMap.collect { prefs ->
+                val savedLang = prefs["language"]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
+                val savedFont = prefs["reader_font_scale"]?.toIntOrNull()?.coerceIn(-1, 2)
+                if (savedLang != null && savedLang != uiFlags.value.language) {
+                    uiFlags.value = uiFlags.value.copy(language = savedLang)
+                }
+                if (savedFont != null && savedFont != readerState.value.fontScaleStep) {
+                    readerState.value = readerState.value.copy(fontScaleStep = savedFont)
+                }
+            }
+        }
         viewModelScope.launch {
             repository.loadCachedOpenSourceData()
             repository.refreshAllOpenSourceFeeds()
@@ -175,6 +202,10 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
 
         MeridianUiState(
             language = flags.language,
+            destination = flags.destination,
+            briefingEnvironment = flags.briefingEnvironment,
+            selectedCadence = flags.selectedCadence,
+            inspectedEditorialArticle = flags.inspectedEditorialArticle,
             activeTab = flags.activeTab,
             selectedHorizon = flags.selectedHorizon,
             showPriorityOnly = flags.showPriorityOnly,
@@ -276,18 +307,22 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
                         jktWeather?.let {
                             add("Jakarta ${String.format(Locale.US, "%.1f°C", it.tempCelsius)} · ${it.conditionLabel} (Open-Meteo)")
                         }
-                        idnLatest?.let {
-                            add("Quake M${String.format(Locale.US, "%.1f", it.magnitude)} · ${it.place} (${sdf.format(Date(it.timeMillis))})")
-                        } ?: if (quakes.isNotEmpty()) add("No M4.5+ earthquakes in Indonesia box in past 10 days (USGS).") else null
+                        if (idnLatest != null) {
+                            add("Quake M${String.format(Locale.US, "%.1f", idnLatest.magnitude)} · ${idnLatest.place} (${sdf.format(Date(idnLatest.timeMillis))})")
+                        } else if (quakes.isNotEmpty()) {
+                            add("No M4.5+ earthquakes in Indonesia box in past 10 days (USGS).")
+                        }
                     }.joinToString(" • ")
 
                     val intlText = buildList {
                         weather.firstOrNull { !it.isIndonesia }?.let {
                             add("${it.city} ${String.format(Locale.US, "%.1f°C", it.tempCelsius)} · ${it.conditionLabel}")
                         }
-                        intlLatest?.let {
-                            add("Quake M${String.format(Locale.US, "%.1f", it.magnitude)} · ${it.place} (${sdf.format(Date(it.timeMillis))})")
-                        } ?: if (quakes.isNotEmpty()) add("No M6.0+ global earthquakes in past 10 days (USGS).") else null
+                        if (intlLatest != null) {
+                            add("Quake M${String.format(Locale.US, "%.1f", intlLatest.magnitude)} · ${intlLatest.place} (${sdf.format(Date(intlLatest.timeMillis))})")
+                        } else if (quakes.isNotEmpty()) {
+                            add("No M6.0+ global earthquakes in past 10 days (USGS).")
+                        }
                     }.joinToString(" • ")
 
                     q.copy(
@@ -472,6 +507,7 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
     fun adjustReaderFontScale(delta: Int) {
         val next = (readerState.value.fontScaleStep + delta).coerceIn(-1, 2)
         readerState.value = readerState.value.copy(fontScaleStep = next)
+        viewModelScope.launch { repository.setUserPref("reader_font_scale", next.toString()) }
     }
 
     fun searchOpenLibrary(query: String) {
@@ -498,11 +534,37 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
 
     fun selectLanguage(language: AppLanguage) {
         uiFlags.value = uiFlags.value.copy(language = language)
+        viewModelScope.launch { repository.setUserPref("language", language.name) }
     }
 
     fun toggleLanguage() {
         val next = if (uiFlags.value.language == AppLanguage.ID) AppLanguage.EN else AppLanguage.ID
-        uiFlags.value = uiFlags.value.copy(language = next)
+        selectLanguage(next)
+    }
+
+    fun selectDestination(destination: AppDestination) {
+        uiFlags.value = uiFlags.value.copy(destination = destination)
+    }
+
+    fun selectBriefingEnvironment(env: BriefingEnvironment) {
+        uiFlags.value = uiFlags.value.copy(briefingEnvironment = env)
+    }
+
+    fun toggleCadenceFilter(cadence: CadenceFilter) {
+        val next = if (uiFlags.value.selectedCadence == cadence) null else cadence
+        uiFlags.value = uiFlags.value.copy(selectedCadence = next)
+    }
+
+    fun openEditorialArticle(article: EditorialArticle) {
+        uiFlags.value = uiFlags.value.copy(inspectedEditorialArticle = article)
+    }
+
+    fun closeEditorialArticle() {
+        uiFlags.value = uiFlags.value.copy(inspectedEditorialArticle = null)
+    }
+
+    fun toggleSavedEditorial(articleId: String) {
+        toggleSavedBook(articleId)
     }
 
     fun selectTab(tab: PrimaryTab) {

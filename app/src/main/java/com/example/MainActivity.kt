@@ -25,8 +25,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,18 +50,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.domain.AppDestination
 import com.example.domain.AppLanguage
-import com.example.domain.PrimaryTab
 import com.example.ui.MeridianViewModel
 import com.example.ui.components.HairlineDivider
 import com.example.ui.components.NewsprintBackdrop
 import com.example.ui.components.OpenSourceFeedsSheet
+import com.example.ui.editorial.BriefingScreen
+import com.example.ui.editorial.EditorialArticleReaderSheet
+import com.example.ui.editorial.ExploreScreen
+import com.example.ui.editorial.LibraryScreen
 import com.example.ui.general.AlertEngineSheet
 import com.example.ui.general.ArticleReaderSheet
-import com.example.ui.general.GeneralScreen
 import com.example.ui.general.QuestionDetailSheet
 import com.example.ui.personal.InterestProfileSheet
-import com.example.ui.personal.PersonalScreen
 import com.example.ui.theme.LocalRailyPaper
 import com.example.ui.theme.MeridianTheme
 import java.util.Calendar
@@ -67,7 +71,9 @@ import java.util.Calendar
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val initialBedtime = Calendar.getInstance().get(Calendar.HOUR_OF_DAY).let { it >= 18 || it < 6 }
+        val prefs = getSharedPreferences("raily_theme_prefs", MODE_PRIVATE)
+        val defaultBedtime = Calendar.getInstance().get(Calendar.HOUR_OF_DAY).let { it >= 18 || it < 6 }
+        val initialBedtime = if (prefs.contains("is_bedtime")) prefs.getBoolean("is_bedtime", defaultBedtime) else defaultBedtime
         applyEdgeToEdge(initialBedtime)
         setContent {
             var isBedtime by remember { mutableStateOf(initialBedtime) }
@@ -75,7 +81,10 @@ class MainActivity : ComponentActivity() {
             MeridianTheme(isBedtime = isBedtime) {
                 MeridianApp(
                     isBedtime = isBedtime,
-                    onToggleBedtime = { isBedtime = !isBedtime }
+                    onToggleBedtime = {
+                        isBedtime = !isBedtime
+                        prefs.edit().putBoolean("is_bedtime", isBedtime).apply()
+                    }
                 )
             }
         }
@@ -99,8 +108,8 @@ fun MeridianApp(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    BackHandler(enabled = state.activeTab == PrimaryTab.PERSONAL) {
-        viewModel.selectTab(PrimaryTab.GENERAL)
+    BackHandler(enabled = state.destination != AppDestination.BRIEFING) {
+        viewModel.selectDestination(AppDestination.BRIEFING)
     }
 
     NewsprintBackdrop {
@@ -109,57 +118,89 @@ fun MeridianApp(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.statusBars,
             bottomBar = {
-                BroadsheetBottomBar(
+                BroadsheetThreeTabBar(
                     language = state.language,
-                    activeTab = state.activeTab,
-                    savedCount = state.savedQuestionIds.size,
-                    onSelectTab = viewModel::selectTab
+                    activeDestination = state.destination,
+                    savedCount = state.savedEditorialIds.size,
+                    onSelectDestination = viewModel::selectDestination
                 )
             }
         ) { innerPadding ->
             Crossfade(
-                targetState = state.activeTab,
+                targetState = state.destination,
                 modifier = Modifier.fillMaxSize(),
-                label = "primary_tab_crossfade"
-            ) { tab ->
-                when (tab) {
-                    PrimaryTab.GENERAL -> GeneralScreen(
-                        uiState = state,
-                        isBedtime = isBedtime,
-                        onToggleBedtime = onToggleBedtime,
-                        onSelectLanguage = viewModel::selectLanguage,
-                        contentPadding = innerPadding,
-                        onSelectHorizon = viewModel::selectHorizon,
-                        onSearchChange = viewModel::updateSearchQuery,
-                        onInspectQuestion = viewModel::inspectQuestion,
-                        onToggleSaveQuestion = viewModel::toggleSavedQuestion,
-                        onToggleAlertDomain = viewModel::toggleAlertDomainEnabled,
-                        onOpenAlertSettings = { viewModel.setShowAlertSettings(true) },
-                        onSelectElectionRegion = viewModel::selectElectionRegion,
-                        onRefreshFeeds = viewModel::refreshFeeds,
-                        onOpenSourcesSheet = { viewModel.setShowSourcesSheet(true) },
-                        onOpenLiveArticle = viewModel::openLiveArticle
-                    )
-
-                    PrimaryTab.PERSONAL -> PersonalScreen(
+                label = "primary_destination_crossfade"
+            ) { dest ->
+                when (dest) {
+                    AppDestination.BRIEFING -> BriefingScreen(
                         state = state,
                         isBedtime = isBedtime,
                         onToggleBedtime = onToggleBedtime,
                         onSelectLanguage = viewModel::selectLanguage,
                         contentPadding = innerPadding,
-                        onSetShowBestsellers = viewModel::setShowBestsellers,
+                        onSelectEnvironment = viewModel::selectBriefingEnvironment,
+                        onToggleCadence = viewModel::toggleCadenceFilter,
+                        onSearchChange = viewModel::updateSearchQuery,
+                        onOpenEditorialArticle = viewModel::openEditorialArticle,
+                        onToggleSaveEditorial = viewModel::toggleSavedEditorial,
+                        onOpenLiveArticle = viewModel::openLiveArticle,
+                        onRefreshFeeds = viewModel::refreshFeeds,
+                        onOpenSourcesSheet = { viewModel.setShowSourcesSheet(true) }
+                    )
+
+                    AppDestination.EXPLORE -> ExploreScreen(
+                        state = state,
+                        isBedtime = isBedtime,
+                        onToggleBedtime = onToggleBedtime,
+                        onSelectLanguage = viewModel::selectLanguage,
+                        contentPadding = innerPadding,
+                        onOpenEditorialArticle = viewModel::openEditorialArticle,
+                        onSelectElectionRegion = viewModel::selectElectionRegion,
                         onSelectEra = viewModel::selectHistoricalEra,
-                        onToggleSaveBook = viewModel::toggleSavedBook,
-                        onInspectQuestion = viewModel::inspectQuestion,
-                        onToggleSaveQuestion = viewModel::toggleSavedQuestion,
-                        onOpenProfile = { viewModel.setShowProfileSheet(true) },
                         onOpenLibraryQueryChange = viewModel::updateOpenLibraryQuery,
                         onOpenLibrarySearch = viewModel::searchOpenLibrary,
                         onOpenLibraryClear = viewModel::clearOpenLibrarySearch
                     )
+
+                    AppDestination.LIBRARY -> LibraryScreen(
+                        state = state,
+                        isBedtime = isBedtime,
+                        onToggleBedtime = onToggleBedtime,
+                        onSelectLanguage = viewModel::selectLanguage,
+                        contentPadding = innerPadding,
+                        onOpenEditorialArticle = viewModel::openEditorialArticle,
+                        onToggleSaveEditorial = viewModel::toggleSavedEditorial,
+                        onToggleInterest = viewModel::toggleInterest,
+                        onRefreshFeeds = viewModel::refreshFeeds,
+                        onOpenSourcesSheet = { viewModel.setShowSourcesSheet(true) }
+                    )
                 }
             }
         }
+    }
+
+    // Long-form Original Editorial Article Reader (Phase 2 Demonstration Edition)
+    state.inspectedEditorialArticle?.let { article ->
+        EditorialArticleReaderSheet(
+            language = state.language,
+            article = article,
+            isSaved = state.savedEditorialIds.contains(article.id),
+            fontScaleStep = state.articleReader.fontScaleStep,
+            onAdjustFontScale = viewModel::adjustReaderFontScale,
+            onToggleSave = { viewModel.toggleSavedEditorial(article.id) },
+            onDismiss = viewModel::closeEditorialArticle
+        )
+    }
+
+    // Live GDELT DOC 2.0 Readability4J Reader
+    if (state.articleReader.article != null) {
+        ArticleReaderSheet(
+            language = state.language,
+            readerState = state.articleReader,
+            onAdjustFontScale = viewModel::adjustReaderFontScale,
+            onRetry = viewModel::retryLiveArticle,
+            onDismiss = viewModel::closeLiveArticle
+        )
     }
 
     state.inspectedQuestion?.let { question ->
@@ -171,16 +212,6 @@ fun MeridianApp(
             isSaved = state.savedQuestionIds.contains(question.id),
             onToggleSave = { viewModel.toggleSavedQuestion(question.id) },
             onDismiss = { viewModel.inspectQuestion(null) }
-        )
-    }
-
-    if (state.articleReader.article != null) {
-        ArticleReaderSheet(
-            language = state.language,
-            readerState = state.articleReader,
-            onAdjustFontScale = viewModel::adjustReaderFontScale,
-            onRetry = viewModel::retryLiveArticle,
-            onDismiss = viewModel::closeLiveArticle
         )
     }
 
@@ -214,12 +245,15 @@ fun MeridianApp(
     }
 }
 
+/**
+ * Three Primary Destinations per Master Architecture (Section 33): Briefing · Explore · Library.
+ */
 @Composable
-private fun BroadsheetBottomBar(
+private fun BroadsheetThreeTabBar(
     language: AppLanguage,
-    activeTab: PrimaryTab,
+    activeDestination: AppDestination,
     savedCount: Int,
-    onSelectTab: (PrimaryTab) -> Unit,
+    onSelectDestination: (AppDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val p = LocalRailyPaper.current
@@ -234,31 +268,37 @@ private fun BroadsheetBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp),
+                .height(56.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BroadsheetFooterTab(
-                label = if (isId) "BERITA" else "FRONT PAGE",
-                selected = activeTab == PrimaryTab.GENERAL,
+            BroadsheetDestTab(
+                label = if (isId) AppDestination.BRIEFING.labelId else AppDestination.BRIEFING.labelEn,
+                selected = activeDestination == AppDestination.BRIEFING,
                 badgeCount = 0,
-                icon = if (activeTab == PrimaryTab.GENERAL) Icons.Rounded.Newspaper else Icons.Outlined.Newspaper,
-                onClick = { onSelectTab(PrimaryTab.GENERAL) },
+                icon = if (activeDestination == AppDestination.BRIEFING) Icons.Rounded.Newspaper else Icons.Outlined.Newspaper,
+                onClick = { onSelectDestination(AppDestination.BRIEFING) },
                 modifier = Modifier
                     .weight(1f)
                     .testTag("bottom_nav_general")
             )
-            Box(
+            Box(modifier = Modifier.width(0.85.dp).height(24.dp).background(p.rule))
+            BroadsheetDestTab(
+                label = if (isId) AppDestination.EXPLORE.labelId else AppDestination.EXPLORE.labelEn,
+                selected = activeDestination == AppDestination.EXPLORE,
+                badgeCount = 0,
+                icon = if (activeDestination == AppDestination.EXPLORE) Icons.Rounded.Explore else Icons.Outlined.Explore,
+                onClick = { onSelectDestination(AppDestination.EXPLORE) },
                 modifier = Modifier
-                    .width(0.85.dp)
-                    .height(26.dp)
-                    .background(p.rule)
+                    .weight(1f)
+                    .testTag("bottom_nav_explore")
             )
-            BroadsheetFooterTab(
-                label = if (isId) "PERSONAL" else "PERSONAL",
-                selected = activeTab == PrimaryTab.PERSONAL,
+            Box(modifier = Modifier.width(0.85.dp).height(24.dp).background(p.rule))
+            BroadsheetDestTab(
+                label = if (isId) AppDestination.LIBRARY.labelId else AppDestination.LIBRARY.labelEn,
+                selected = activeDestination == AppDestination.LIBRARY,
                 badgeCount = savedCount,
-                icon = if (activeTab == PrimaryTab.PERSONAL) Icons.Rounded.AutoStories else Icons.Outlined.AutoStories,
-                onClick = { onSelectTab(PrimaryTab.PERSONAL) },
+                icon = if (activeDestination == AppDestination.LIBRARY) Icons.Rounded.AutoStories else Icons.Outlined.AutoStories,
+                onClick = { onSelectDestination(AppDestination.LIBRARY) },
                 modifier = Modifier
                     .weight(1f)
                     .testTag("bottom_nav_personal")
@@ -268,7 +308,7 @@ private fun BroadsheetBottomBar(
 }
 
 @Composable
-private fun BroadsheetFooterTab(
+private fun BroadsheetDestTab(
     label: String,
     selected: Boolean,
     badgeCount: Int,
@@ -279,49 +319,51 @@ private fun BroadsheetFooterTab(
     val p = LocalRailyPaper.current
     Column(
         modifier = modifier
-            .height(54.dp)
+            .height(56.dp)
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(0.45f)
+                .fillMaxWidth(0.50f)
                 .height(2.5.dp)
                 .background(if (selected) p.mastheadRed else Color.Transparent)
         )
-        Row(
+        Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+                .padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = if (selected) p.mastheadRed else p.inkMuted,
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(18.dp)
             )
-            Spacer(Modifier.width(7.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    letterSpacing = 1.sp,
-                    fontSize = 11.sp
-                ),
-                color = if (selected) p.inkPrimary else p.inkMuted
-            )
-            if (badgeCount > 0) {
-                Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "($badgeCount)",
+                    text = label.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Medium,
-                        fontFeatureSettings = "tnum"
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        letterSpacing = 0.7.sp,
+                        fontSize = 10.sp
                     ),
-                    color = p.mastheadRed
+                    color = if (selected) p.inkPrimary else p.inkMuted
                 )
+                if (badgeCount > 0) {
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = "($badgeCount)",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.5.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = p.mastheadRed
+                    )
+                }
             }
         }
     }

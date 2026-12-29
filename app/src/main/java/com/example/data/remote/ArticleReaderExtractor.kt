@@ -28,7 +28,13 @@ object ArticleReaderExtractor {
     private const val READER_UA =
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 
+    // Strict 2 MB cap prevents OOM on abnormally large or malformed web pages
+    private const val MAX_HTML_BYTES = 2 * 1024 * 1024
+
     suspend fun fetchAndExtract(article: LiveNewsArticle): ExtractedReaderArticle = withContext(Dispatchers.IO) {
+        require(article.url.startsWith("https://", ignoreCase = true)) {
+            "Blocked non-HTTPS article URL for security"
+        }
         val req = Request.Builder()
             .url(article.url)
             .header("User-Agent", READER_UA)
@@ -39,7 +45,17 @@ object ArticleReaderExtractor {
             if (!resp.isSuccessful) {
                 throw IllegalStateException("HTTP ${resp.code} while fetching article")
             }
-            resp.body?.string() ?: throw IllegalStateException("Empty HTML body")
+            val body = resp.body ?: throw IllegalStateException("Empty HTML body")
+            val contentLength = body.contentLength()
+            if (contentLength > MAX_HTML_BYTES) {
+                throw IllegalStateException("Article page exceeds 2 MB reader safety limit")
+            }
+            val source = body.source()
+            source.request(MAX_HTML_BYTES.toLong() + 1L)
+            if (source.buffer.size > MAX_HTML_BYTES) {
+                throw IllegalStateException("Article page exceeds 2 MB reader safety limit")
+            }
+            source.readUtf8()
         }
 
         extractFromHtml(

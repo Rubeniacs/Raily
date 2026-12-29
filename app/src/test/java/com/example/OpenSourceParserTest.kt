@@ -1,12 +1,15 @@
 package com.example
 
 import com.example.data.catalog.BilingualEditorialCatalog
+import com.example.data.catalog.DemoEditionCatalog
 import com.example.data.remote.ArticleReaderExtractor
 import com.example.data.remote.OpenSourceApiClient
 import com.example.data.remote.OpenSourceBundle
 import com.example.domain.AppLanguage
+import com.example.domain.BriefingEnvironment
 import com.example.domain.HistoricalEra
 import com.example.domain.Horizon
+import com.example.domain.UsCensusRegion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -251,5 +254,28 @@ class OpenSourceParserTest {
                 assertTrue(!story.headline(AppLanguage.EN).contains("template ready", ignoreCase = true))
             }
         }
+    }
+
+    @Test
+    fun phase2DemoEditionMeetsAllMasterRequirements() {
+        val articles = DemoEditionCatalog.buildArticles(OpenSourceBundle())
+        val general = articles.filter { it.environment == BriefingEnvironment.GENERAL }
+        val personal = articles.filter { it.environment == BriefingEnvironment.PERSONAL }
+
+        assertEquals(6, general.size)
+        assertEquals(6, personal.size)
+        assertTrue("All demo articles must be explicitly labeled", articles.all { it.isDemonstration })
+        assertTrue("Need at least 2 verified visualizations", articles.count { it.visualization != null } >= 2)
+        assertTrue("Need at least 1 curated video briefing", DemoEditionCatalog.curatedVideos.isNotEmpty())
+        assertTrue(
+            "Every article must include verified alternative-reading links and epistemic evidence",
+            articles.all { art ->
+                art.evidencePoints.isNotEmpty() &&
+                    art.alternativeLinks.isNotEmpty() &&
+                    art.alternativeLinks.all { it.url.startsWith("https://") }
+            }
+        )
+        val regionsCovered = DemoEditionCatalog.usStatesCoverage.map { it.region }.toSet()
+        assertEquals(UsCensusRegion.entries.toSet(), regionsCovered)
     }
 }
