@@ -58,6 +58,17 @@ data class UserPrefEntity(
     val prefValue: String
 )
 
+@Entity(tableName = "edition_history")
+data class EditionHistoryEntity(
+    @PrimaryKey val editionId: String,
+    val dateLabel: String,
+    val cycleLabel: String,
+    val articleCount: Int,
+    val suppressedCount: Int,
+    val sourceMode: String,
+    val syncedAtMillis: Long
+)
+
 @Dao
 interface MeridianDao {
     @Query("SELECT questionId FROM saved_questions ORDER BY savedAtMillis DESC")
@@ -107,6 +118,12 @@ interface MeridianDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertUserPref(entity: UserPrefEntity)
+
+    @Query("SELECT * FROM edition_history ORDER BY syncedAtMillis DESC LIMIT 30")
+    fun observeEditionHistory(): Flow<List<EditionHistoryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEditionHistory(entity: EditionHistoryEntity)
 }
 
 @Database(
@@ -116,9 +133,10 @@ interface MeridianDao {
         AlertRuleEntity::class,
         InterestPrefEntity::class,
         ApiCacheEntity::class,
-        UserPrefEntity::class
+        UserPrefEntity::class,
+        EditionHistoryEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class MeridianDatabase : RoomDatabase() {
@@ -145,6 +163,28 @@ abstract class MeridianDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Phase 6 explicit non-destructive migration adding local 8-hour edition history table.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `edition_history` (
+                        `editionId` TEXT NOT NULL,
+                        `dateLabel` TEXT NOT NULL,
+                        `cycleLabel` TEXT NOT NULL,
+                        `articleCount` INTEGER NOT NULL,
+                        `suppressedCount` INTEGER NOT NULL,
+                        `sourceMode` TEXT NOT NULL,
+                        `syncedAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`editionId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): MeridianDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -152,7 +192,7 @@ abstract class MeridianDatabase : RoomDatabase() {
                     MeridianDatabase::class.java,
                     "meridian_local.db"
                 )
-                    .addMigrations(MIGRATION_2_3)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

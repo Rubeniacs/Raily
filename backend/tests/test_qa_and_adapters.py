@@ -202,7 +202,7 @@ def test_fastapi_endpoints_and_bearer_auth(monkeypatch):
 
     ok_sources = client.get("/v1/sources/registry", headers={"Authorization": "Bearer secret-test-token"})
     assert ok_sources.status_code == 200
-    assert len(ok_sources.json()["sources"]) == 5
+    assert len(ok_sources.json()["sources"]) == 8
 
     ok_states = client.get("/v1/explore/us-states", headers={"Authorization": "Bearer secret-test-token"})
     assert ok_states.status_code == 200

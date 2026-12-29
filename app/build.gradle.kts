@@ -17,7 +17,16 @@ android {
     minSdk = 24
     targetSdk = 35
     versionCode = 1
-    versionName = "1.0.0-alpha"
+    versionName = "1.0.0"
+
+    val backendUrl = (project.findProperty("RAILY_BACKEND_BASE_URL") as String?)
+      ?: System.getenv("RAILY_BACKEND_BASE_URL")
+      ?: ""
+    val backendToken = (project.findProperty("RAILY_BACKEND_TOKEN") as String?)
+      ?: System.getenv("RAILY_BACKEND_TOKEN")
+      ?: ""
+    buildConfigField("String", "RAILY_BACKEND_BASE_URL", "\"${backendUrl.replace("\"", "\\\"")}\"")
+    buildConfigField("String", "RAILY_BACKEND_TOKEN", "\"${backendToken.replace("\"", "\\\"")}\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

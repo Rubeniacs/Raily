@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.catalog.DemoEditionCatalog
 import com.example.domain.AppLanguage
 import com.example.domain.EditorialArticle
 import com.example.ui.MeridianUiState
@@ -236,44 +235,66 @@ fun LibraryScreen(
                     }
                 }
 
-                items(DemoEditionCatalog.historicalEditions, key = { it.id }) { ed ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 13.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CategoryKicker(
-                                label = "${ed.dateLabel} · ${ed.cycle.timeWib}",
-                                squareColor = p.mastheadRed
-                            )
-                            EditorialStamp(
-                                text = "${ed.articleCount} ${if (isId) "ARTIKEL" else "ARTICLES"}",
-                                accentColor = p.accentNavy,
-                                backgroundColor = p.accentNavyBg
-                            )
-                        }
-                        Text(
-                            text = if (isId) ed.cycle.labelId else ed.cycle.labelEn,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = p.inkPrimary
-                        )
-                        Text(ed.changeSummary(lang), style = MaterialTheme.typography.bodySmall, color = p.inkSecondary)
-                        if (ed.unchangedSuppressedCount > 0) {
+                if (state.syncedEditionHistory.isEmpty()) {
+                    item {
+                        EditorialFolioBand(topStrongRule = false, verticalPadding = 20.dp) {
                             Text(
-                                text = if (isId) "Anti-duplikasi aktif: ${ed.unchangedSuppressedCount} topik tanpa perubahan material ditahan."
-                                else "Duplicate suppression active: ${ed.unchangedSuppressedCount} unchanged developments withheld.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = p.accentLive
+                                text = if (isId) "Belum ada riwayat edisi tersinkronisasi." else "No synced edition history yet.",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = p.inkPrimary
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = if (isId) "Setiap kali Raily menyinkronkan edisi 8 jam dari sumber open-source atau backend, catatan edisinya akan tersimpan otomatis di sini."
+                                else "Each 8-hour sync from open-source wires or the Raily backend is permanently archived here.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.inkSecondary
                             )
                         }
                     }
-                    HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
+                } else {
+                    items(state.syncedEditionHistory, key = { it.editionId }) { ed ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 13.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CategoryKicker(
+                                    label = "${ed.dateLabel} · ${ed.cycleLabel}",
+                                    squareColor = p.mastheadRed
+                                )
+                                EditorialStamp(
+                                    text = "${ed.articleCount} ${if (isId) "ARTIKEL" else "ARTICLES"}",
+                                    accentColor = p.accentNavy,
+                                    backgroundColor = p.accentNavyBg
+                                )
+                            }
+                            Text(
+                                text = if (ed.sourceMode == "RAILY_BACKEND") {
+                                    if (isId) "Edisi Backend Raily (Terverifikasi QA)" else "Raily Backend Edition (QA Verified)"
+                                } else {
+                                    if (isId) "Edisi Open-Source Langsung" else "Direct Open-Source Edition"
+                                },
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = p.inkPrimary
+                            )
+                            if (ed.suppressedCount > 0) {
+                                Text(
+                                    text = if (isId) "Anti-duplikasi aktif: ${ed.suppressedCount} topik tanpa perubahan material ditahan."
+                                    else "Duplicate suppression active: ${ed.suppressedCount} unchanged developments withheld.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = p.accentLive
+                                )
+                            }
+                        }
+                        HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
+                    }
                 }
             }
 

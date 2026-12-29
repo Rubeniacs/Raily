@@ -3,50 +3,51 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from app.adapters.china_official import ChinaOfficialAdapter
-from app.adapters.congress import CongressGovAdapter
-from app.adapters.federal_register import FederalRegisterAdapter
-from app.adapters.indonesia_worldbank import IndonesiaOfficialAdapter, WorldBankMacroAdapter
 from app.config import settings
+from app.database import AsyncSessionLocal
+from app.editorial.pipeline import default_pipeline_adapters, run_and_persist_edition_cycle
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("raily.scheduler")
 
 
-async def run_edition_cycle(cycle_label: str) -> dict[str, int | str]:
+async def run_edition_cycle(cycle_label: str) -> dict[str, Any]:
     """
-    Executes one 8-hour institutional retrieval cycle (06:00, 14:00, or 22:00 Asia/Jakarta).
-    Handles individual adapter outages cleanly with isolation so one failing source never halts publication.
+    Executes one 8-hour institutional retrieval, synthesis, QA Gate, and PostgreSQL persistence
+    cycle (06:00, 14:00, or 22:00 Asia/Jakarta).
+    Falls back cleanly to stateless adapter logging if PostgreSQL is unreachable so errors are
+    isolated and auditable.
     """
     tz = ZoneInfo(settings.tz)
     started_at = datetime.now(tz)
     logger.info("Starting Raily %s WIB edition cycle at %s", cycle_label, started_at.isoformat())
 
-    adapters = [
-        CongressGovAdapter(),
-        FederalRegisterAdapter(),
-        ChinaOfficialAdapter(),
-        IndonesiaOfficialAdapter(),
-        WorldBankMacroAdapter(),
-    ]
-
-    summary: dict[str, int | str] = {"cycle": cycle_label, "started_at": started_at.isoformat()}
-    for adapter in adapters:
-        try:
-            docs = await adapter.fetch_recent(limit=8)
-            summary[adapter.source_id] = len(docs)
-            logger.info("Adapter %s retrieved %d normalized documents", adapter.source_id, len(docs))
-        except Exception as exc:  # noqa: BLE001
-            summary[adapter.source_id] = f"ERROR: {exc}"
-            logger.warning("Adapter %s failed cleanly (isolated): %s", adapter.source_id, exc)
-
-    logger.info("Completed Raily %s WIB cycle: %s", cycle_label, summary)
-    return summary
+    try:
+        async with AsyncSessionLocal() as session:
+            result = await run_and_persist_edition_cycle(
+                session=session,
+                cycle_label=cycle_label,
+                adapters=default_pipeline_adapters(),
+                limit_per_adapter=5,
+            )
+            logger.info("Persisted Raily %s WIB edition cleanly: %s", cycle_label, result)
+            return result
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Database persistence unavailable during cycle %s (%s); running isolated fetch summary", cycle_label, exc)
+        summary: dict[str, Any] = {"cycle": cycle_label, "started_at": started_at.isoformat(), "db_error": str(exc)}
+        for adapter in default_pipeline_adapters():
+            try:
+                docs = await adapter.fetch_recent(limit=5)
+                summary[adapter.source_id] = len(docs)
+            except Exception as adapter_exc:  # noqa: BLE001
+                summary[adapter.source_id] = f"ERROR: {adapter_exc}"
+        return summary
 
 
 async def start_scheduler() -> None:

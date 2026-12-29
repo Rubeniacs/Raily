@@ -11,7 +11,8 @@
 | **[01-frontend-android.md](./01-frontend-android.md)** | Arsitektur Android (Kotlin + Jetpack Compose), MVVM, peta lengkap seluruh file `app/`, Design System Broadsheet, Room DB v3, Readability4J, Vico Charts, keamanan APK, dan panduan build Windows/OneDrive. | Android Engineer, UI/UX Designer |
 | **[02-backend-api-pipeline.md](./02-backend-api-pipeline.md)** | Arsitektur Backend (Python FastAPI + PostgreSQL 16 + Alembic + APScheduler), 12 tabel provenance & editorial, 5+ Source Adapters resmi, Hard-Fail QA Gate, Prompt-Injection Fence, jadwal 06:00/14:00/22:00 WIB, dan Docker Compose. | Backend Engineer, AI Systems Engineer, DevOps |
 | **[03-tech-stack-dan-opensource.md](./03-tech-stack-dan-opensource.md)** | Daftar lengkap seluruh bahasa, framework, library open-source beserta versi persis dan lisensinya, sumber data publik (tanpa kunci & berkunci), serta komponen yang sengaja dihapus/dilarang. | Tech Lead, Auditor Lisensi, Developer Baru |
-| **[04-tanggung-jawab-developer-berikutnya.md](./04-tanggung-jawab-developer-berikutnya.md)** | Daftar tanggung jawab (*responsibilities*) per peran, Roadmap Fase 4–10, Known Issues & technical debt saat ini, aturan editorial/epistemik yang wajib dijaga, aturan Git/Security hygiene, dan checklist *Production Readiness*. | Seluruh Developer Penerus, QA, Release Manager |
+| **[04-tanggung-jawab-developer-berikutnya.md](./04-tanggung-jawab-developer-berikutnya.md)** | Daftar tanggung jawab (*responsibilities*) per peran, Roadmap Fase 4–10, Known Issues & technical debt, aturan editorial/epistemik, dan aturan Git/Security hygiene. | Seluruh Developer Penerus, QA, Release Manager |
+| **[05-qa-dan-kesiapan-produksi.md](./05-qa-dan-kesiapan-produksi.md)** | Laporan QA akhir Fase 4–10, hasil 29 pengujian otomatis (Backend + Android), penilaian keamanan & editorial, instruksi deployment HTTPS + backup Postgres, dan checklist sign-off produksi. | QA Engineer, DevOps, Release Manager |
 
 ---
 

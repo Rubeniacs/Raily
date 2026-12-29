@@ -1,7 +1,9 @@
 package com.example.data.repository
 
+import com.example.BuildConfig
 import com.example.data.local.AlertRuleEntity
 import com.example.data.local.ApiCacheEntity
+import com.example.data.local.EditionHistoryEntity
 import com.example.data.local.InterestPrefEntity
 import com.example.data.local.MeridianDao
 import com.example.data.local.SavedBookEntity
@@ -17,6 +19,7 @@ import com.example.data.remote.LiveNewsArticle
 import com.example.data.remote.LiveOpenLibraryBook
 import com.example.data.remote.OpenSourceApiClient
 import com.example.data.remote.OpenSourceBundle
+import com.example.data.remote.RailyBackendClient
 import com.example.domain.AlertDomain
 import com.example.domain.AlertEngine
 import com.example.domain.AlertRuleConfig
@@ -68,6 +71,8 @@ class MeridianRepository(private val dao: MeridianDao) {
     val userPrefsMap: Flow<Map<String, String>> = dao.observeUserPrefs().map { list ->
         list.associate { it.prefKey to it.prefValue }
     }
+
+    val editionHistory: Flow<List<EditionHistoryEntity>> = dao.observeEditionHistory()
 
     suspend fun loadCachedOpenSourceData() {
         var bundle = _openSourceBundle.value
@@ -158,10 +163,58 @@ class MeridianRepository(private val dao: MeridianDao) {
         val now = System.currentTimeMillis()
         val liveEditorialJob = async {
             runCatching {
-                val raw = LiveEditorialFetcher.fetchLiveEditorialBundleJson()
-                val parsed = LiveEditorialFetcher.parseLiveEditorialBundle(raw)
-                dao.upsertApiCache(ApiCacheEntity(FeedSourceId.LIVE_EDITORIAL.name, raw, now))
-                parsed
+                val backendBase = BuildConfig.RAILY_BACKEND_BASE_URL.trim()
+                val backendResult = if (backendBase.startsWith("https://", ignoreCase = true)) {
+                    runCatching {
+                        RailyBackendClient.fetchLatestEdition(
+                            baseUrl = backendBase,
+                            bearerToken = BuildConfig.RAILY_BACKEND_TOKEN
+                        )
+                    }.getOrNull()
+                } else null
+
+                if (backendResult != null && (backendResult.bundle.general.isNotEmpty() || backendResult.bundle.personal.isNotEmpty())) {
+                    val serialized = LiveEditorialFetcher.serializeBundle(backendResult.bundle)
+                    dao.upsertApiCache(ApiCacheEntity(FeedSourceId.LIVE_EDITORIAL.name, serialized, now))
+                    dao.upsertEditionHistory(
+                        EditionHistoryEntity(
+                            editionId = backendResult.editionId,
+                            dateLabel = backendResult.dateLabel,
+                            cycleLabel = backendResult.cycleLabel,
+                            articleCount = backendResult.bundle.general.size + backendResult.bundle.personal.size,
+                            suppressedCount = backendResult.unchangedSuppressedCount,
+                            sourceMode = "RAILY_BACKEND",
+                            syncedAtMillis = now
+                        )
+                    )
+                    backendResult.bundle
+                } else {
+                    val raw = LiveEditorialFetcher.fetchLiveEditorialBundleJson()
+                    val parsed = LiveEditorialFetcher.parseLiveEditorialBundle(raw)
+                    dao.upsertApiCache(ApiCacheEntity(FeedSourceId.LIVE_EDITORIAL.name, raw, now))
+                    val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Jakarta"))
+                    val hr = cal.get(java.util.Calendar.HOUR_OF_DAY)
+                    val cycle = when {
+                        hr in 6..13 -> "06:00 WIB"
+                        hr in 14..21 -> "14:00 WIB"
+                        else -> "22:00 WIB"
+                    }
+                    val dateStr = java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.forLanguageTag("id-ID")).apply {
+                        timeZone = java.util.TimeZone.getTimeZone("Asia/Jakarta")
+                    }.format(java.util.Date(now))
+                    dao.upsertEditionHistory(
+                        EditionHistoryEntity(
+                            editionId = "open_${dateStr.replace(' ', '_')}_${cycle.take(2)}",
+                            dateLabel = dateStr,
+                            cycleLabel = cycle,
+                            articleCount = parsed.general.size + parsed.personal.size,
+                            suppressedCount = 0,
+                            sourceMode = "DIRECT_OPEN_SOURCE",
+                            syncedAtMillis = now
+                        )
+                    )
+                    parsed
+                }
             }
         }
         val gdeltJob = async {

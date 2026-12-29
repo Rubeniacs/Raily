@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.catalog.IndicatorCatalog
 import com.example.data.catalog.PersonalCatalog
+import com.example.data.local.EditionHistoryEntity
 import com.example.data.local.MeridianDatabase
 import com.example.data.remote.ExtractedReaderArticle
 import com.example.data.remote.FeedStatus
@@ -86,7 +87,8 @@ data class MeridianUiState(
     val mergedQuestions: List<MonitoringQuestion> = IndicatorCatalog.allQuestions,
     val liveQuestionIds: Set<Int> = emptySet(),
     val openLibrarySearch: OpenLibrarySearchState = OpenLibrarySearchState(),
-    val articleReader: ArticleReaderUiState = ArticleReaderUiState()
+    val articleReader: ArticleReaderUiState = ArticleReaderUiState(),
+    val syncedEditionHistory: List<EditionHistoryEntity> = emptyList()
 ) {
     val activeAlertsCount: Int
         get() = alertEvaluations.sumOf { it.triggeredSignals.size }
@@ -185,8 +187,9 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
         combinedStateBase,
         repository.openSourceBundle,
         openLibState,
-        readerState
-    ) { arr, bundle, openLib, reader ->
+        readerState,
+        repository.editionHistory
+    ) { arr, bundle, openLib, reader, editionHist ->
         val flags = arr[0] as LocalUiFlags
         val savedQuestions = arr[1] as Set<Int>
         val savedBooks = arr[2] as Set<String>
@@ -227,7 +230,8 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
             mergedQuestions = mergedQuestions,
             liveQuestionIds = liveIds,
             openLibrarySearch = openLib,
-            articleReader = reader
+            articleReader = reader,
+            syncedEditionHistory = editionHist
         )
     }.stateIn(
         scope = viewModelScope,
@@ -243,7 +247,6 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
         val wbSeries = bundle.worldBankSeries
         val wbPeers = bundle.worldBankPeerLabels
         val quakes = bundle.earthquakes
-        val weather = bundle.weatherCities
         val liveIds = mutableSetOf<Int>()
 
         val merged = base.map { q ->
@@ -296,41 +299,29 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
                     )
                 }
 
-                // Q12: Live USGS Earthquakes + Open-Meteo Weather
-                q.id == 12 && (quakes.isNotEmpty() || weather.isNotEmpty()) -> {
+                // Q12: Live USGS Earthquakes (Public Domain — zero weather widgets)
+                q.id == 12 && quakes.isNotEmpty() -> {
                     liveIds.add(12)
                     val idnLatest = quakes.firstOrNull { it.isIndonesia }
                     val intlLatest = quakes.firstOrNull { !it.isIndonesia }
-                    val jktWeather = weather.firstOrNull { it.isIndonesia }
                     val sdf = SimpleDateFormat("d MMM HH:mm", Locale.US)
-                    val idnText = buildList {
-                        jktWeather?.let {
-                            add("Jakarta ${String.format(Locale.US, "%.1f°C", it.tempCelsius)} · ${it.conditionLabel} (Open-Meteo)")
-                        }
-                        if (idnLatest != null) {
-                            add("Quake M${String.format(Locale.US, "%.1f", idnLatest.magnitude)} · ${idnLatest.place} (${sdf.format(Date(idnLatest.timeMillis))})")
-                        } else if (quakes.isNotEmpty()) {
-                            add("No M4.5+ earthquakes in Indonesia box in past 10 days (USGS).")
-                        }
-                    }.joinToString(" • ")
-
-                    val intlText = buildList {
-                        weather.firstOrNull { !it.isIndonesia }?.let {
-                            add("${it.city} ${String.format(Locale.US, "%.1f°C", it.tempCelsius)} · ${it.conditionLabel}")
-                        }
-                        if (intlLatest != null) {
-                            add("Quake M${String.format(Locale.US, "%.1f", intlLatest.magnitude)} · ${intlLatest.place} (${sdf.format(Date(intlLatest.timeMillis))})")
-                        } else if (quakes.isNotEmpty()) {
-                            add("No M6.0+ global earthquakes in past 10 days (USGS).")
-                        }
-                    }.joinToString(" • ")
+                    val idnText = if (idnLatest != null) {
+                        "Quake M${String.format(Locale.US, "%.1f", idnLatest.magnitude)} · ${idnLatest.place} (${sdf.format(Date(idnLatest.timeMillis))})"
+                    } else {
+                        "No M4.5+ earthquakes in Indonesia box in past 10 days (USGS)."
+                    }
+                    val intlText = if (intlLatest != null) {
+                        "Quake M${String.format(Locale.US, "%.1f", intlLatest.magnitude)} · ${intlLatest.place} (${sdf.format(Date(intlLatest.timeMillis))})"
+                    } else {
+                        "No M6.0+ global earthquakes in past 10 days (USGS)."
+                    }
 
                     q.copy(
                         status = ObservationStatus.OFFICIAL,
-                        indonesiaSource = "USGS GeoJSON (M4.5+) + Open-Meteo Weather",
-                        internationalSource = "USGS Global (M6.0+) + Open-Meteo Weather",
-                        sampleHeadlineIdn = idnText.ifBlank { q.sampleHeadlineIdn },
-                        sampleHeadlineIntl = intlText.ifBlank { q.sampleHeadlineIntl }
+                        indonesiaSource = "USGS Earthquake Hazards GeoJSON (M4.5+)",
+                        internationalSource = "USGS Global Seismic Feed (M6.0+)",
+                        sampleHeadlineIdn = idnText,
+                        sampleHeadlineIntl = intlText
                     )
                 }
 

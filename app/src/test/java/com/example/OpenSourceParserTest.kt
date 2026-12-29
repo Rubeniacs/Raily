@@ -7,6 +7,7 @@ import com.example.data.remote.LiveEditorialBundle
 import com.example.data.remote.LiveEditorialFetcher
 import com.example.data.remote.OpenSourceApiClient
 import com.example.data.remote.OpenSourceBundle
+import com.example.data.remote.RailyBackendClient
 import com.example.domain.AppLanguage
 import com.example.domain.BriefingEnvironment
 import com.example.domain.CadenceFilter
@@ -408,5 +409,73 @@ class OpenSourceParserTest {
         assertEquals(3, restored.general.size)
         assertEquals(2, restored.personal.size)
         assertTrue(restored.general.all { !it.isDemonstration })
+    }
+
+    @Test
+    fun parsesPersistedEditionFromRailyBackendClient() {
+        val rawBackendJson = """
+            {
+              "edition_mode": "PERSISTED_EDITION",
+              "edition_id": "ed_20261229_06",
+              "edition_date": "2026-12-29",
+              "cycle_wib": "06:00 WIB",
+              "unchanged_suppressed_count": 3,
+              "general_articles": [
+                {
+                  "id": "art_us_1",
+                  "environment": "GENERAL",
+                  "cadence": "DAILY",
+                  "pillar_id": "KONGRES AS",
+                  "pillar_en": "US CONGRESS",
+                  "institution_badge": "United States Congress",
+                  "headline_id": "Komite Kongres AS Membahas RUU Pengawasan Infrastruktur",
+                  "headline_en": "US Congress Committee Reviews Infrastructure Oversight Bill",
+                  "subheadline_id": "Status masih di komite, belum menjadi Public Law.",
+                  "subheadline_en": "Still in committee stage, not yet Public Law.",
+                  "body_markdown_id": "Penjelasan mekanisme komite dan skor fiskal CBO.",
+                  "body_markdown_en": "Committee mechanism and CBO fiscal score.",
+                  "what_to_watch_next_id": "Pantau jadwal markup komite.",
+                  "what_to_watch_next_en": "Watch committee markup schedule.",
+                  "read_minutes": 4,
+                  "is_demonstration": false,
+                  "evidences": [
+                    {
+                      "epistemic_class": "VERIFIED_FACT",
+                      "statement_id": "RUU berada pada tahap rujukan komite.",
+                      "source_ref": "Congress.gov"
+                    }
+                  ],
+                  "citations": [
+                    {
+                      "title": "H.R. 4210",
+                      "publisher": "Congress.gov",
+                      "url": "https://www.congress.gov/bill/119th-congress/house-bill/4210",
+                      "source_category": "PRIMARY_GOV",
+                      "perspective_id": "Dokumen resmi tahapan legislasi."
+                    }
+                  ],
+                  "legislative_record": {
+                    "bill_number": "H.R. 4210",
+                    "congress_session": "119th Congress",
+                    "chamber": "House of Representatives",
+                    "committee": "House Ways and Means",
+                    "stage": "IN_COMMITTEE",
+                    "is_enacted_law": false,
+                    "cbo_summary_id": "Menunggu skor CBO"
+                  }
+                }
+              ],
+              "personal_articles": []
+            }
+        """.trimIndent()
+
+        val parsed = RailyBackendClient.parseLatestEditionJson(rawBackendJson)
+        assertEquals("ed_20261229_06", parsed.editionId)
+        assertEquals(3, parsed.unchangedSuppressedCount)
+        assertEquals(1, parsed.bundle.general.size)
+        val art = parsed.bundle.general.first()
+        assertTrue(!art.isDemonstration)
+        assertTrue(art.legislativeTracker?.isEnactedLaw == false)
+        assertEquals(1, art.alternativeLinks.size)
     }
 }
