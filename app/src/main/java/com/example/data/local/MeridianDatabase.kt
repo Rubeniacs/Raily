@@ -1,0 +1,129 @@
+package com.example.data.local
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "saved_questions")
+data class SavedQuestionEntity(
+    @PrimaryKey val questionId: Int,
+    val savedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "saved_books")
+data class SavedBookEntity(
+    @PrimaryKey val bookId: String,
+    val savedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "alert_rules")
+data class AlertRuleEntity(
+    @PrimaryKey val domainName: String,
+    val enabled: Boolean,
+    val absoluteThresholdPct: Double,
+    val historicalZScoreThreshold: Double,
+    val minPersistenceDays: Int,
+    val minSeverityName: String,
+    val includeIndonesia: Boolean,
+    val includeInternational: Boolean,
+    val minConfidencePct: Int
+)
+
+@Entity(tableName = "interest_prefs")
+data class InterestPrefEntity(
+    @PrimaryKey val topicId: String,
+    val enabled: Boolean
+)
+
+@Entity(tableName = "api_cache")
+data class ApiCacheEntity(
+    @PrimaryKey val sourceKey: String,
+    val rawJson: String,
+    val fetchedAtMillis: Long
+)
+
+@Dao
+interface MeridianDao {
+    @Query("SELECT questionId FROM saved_questions ORDER BY savedAtMillis DESC")
+    fun observeSavedQuestionIds(): Flow<List<Int>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveQuestion(entity: SavedQuestionEntity)
+
+    @Query("DELETE FROM saved_questions WHERE questionId = :questionId")
+    suspend fun deleteSavedQuestion(questionId: Int)
+
+    @Query("SELECT bookId FROM saved_books ORDER BY savedAtMillis DESC")
+    fun observeSavedBookIds(): Flow<List<String>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveBook(entity: SavedBookEntity)
+
+    @Query("DELETE FROM saved_books WHERE bookId = :bookId")
+    suspend fun deleteSavedBook(bookId: String)
+
+    @Query("SELECT * FROM alert_rules")
+    fun observeAlertRules(): Flow<List<AlertRuleEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAlertRule(entity: AlertRuleEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAlertRules(entities: List<AlertRuleEntity>)
+
+    @Query("DELETE FROM alert_rules")
+    suspend fun clearAlertRules()
+
+    @Query("SELECT * FROM interest_prefs")
+    fun observeInterestPrefs(): Flow<List<InterestPrefEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertInterestPref(entity: InterestPrefEntity)
+
+    @Query("SELECT * FROM api_cache WHERE sourceKey = :sourceKey LIMIT 1")
+    suspend fun getApiCache(sourceKey: String): ApiCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertApiCache(entity: ApiCacheEntity)
+}
+
+@Database(
+    entities = [
+        SavedQuestionEntity::class,
+        SavedBookEntity::class,
+        AlertRuleEntity::class,
+        InterestPrefEntity::class,
+        ApiCacheEntity::class
+    ],
+    version = 2,
+    exportSchema = false
+)
+abstract class MeridianDatabase : RoomDatabase() {
+    abstract fun meridianDao(): MeridianDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: MeridianDatabase? = null
+
+        fun getInstance(context: Context): MeridianDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    MeridianDatabase::class.java,
+                    "meridian_local.db"
+                )
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
+                    .also { INSTANCE = it }
+            }
+        }
+    }
+}

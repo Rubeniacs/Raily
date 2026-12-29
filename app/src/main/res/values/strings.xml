@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Raily</string>
+    <string name="nav_general">General</string>
+    <string name="nav_personal">Personal</string>
+    <string name="brand_subtitle">INDONESIA &amp; WORLD BRIEF</string>
+    <string name="alert_no_changes">No major changes detected.</string>
+    <string name="alert_engine_title">Alert Engine Rules</string>
+    <string name="snapshot_disclaimer">Verified snapshot · 28 Dec 2026 · Not live</string>
+    <string name="sample_shape_disclaimer">Illustrative structure · Not live data</string>
+    <string name="books_primary_label">PRIMARY EDITORIAL PICK</string>
+    <string name="books_alternatives_label">CURATED ALTERNATIVES</string>
+    <string name="books_bestsellers_label">BESTSELLER REFERENCE</string>
+    <string name="history_today_label">Today in History · 28 December</string>
+    <string name="cinema_section_label">Cinema &amp; Film History</string>
+    <string name="discoveries_section_label">Unexpected Discoveries</string>
+    <string name="saved_questions_label">Saved Indicators</string>
+    <string name="profile_title">Intellectual Profile</string>
+</resources>

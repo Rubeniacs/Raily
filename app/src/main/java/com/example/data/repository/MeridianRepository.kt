@@ -1,0 +1,380 @@
+package com.example.data.repository
+
+import com.example.data.local.AlertRuleEntity
+import com.example.data.local.ApiCacheEntity
+import com.example.data.local.InterestPrefEntity
+import com.example.data.local.MeridianDao
+import com.example.data.local.SavedBookEntity
+import com.example.data.local.SavedQuestionEntity
+import com.example.data.remote.ArticleReaderExtractor
+import com.example.data.remote.ExtractedReaderArticle
+import com.example.data.remote.FeedSourceId
+import com.example.data.remote.FeedState
+import com.example.data.remote.FeedStatus
+import com.example.data.remote.LiveNewsArticle
+import com.example.data.remote.LiveOpenLibraryBook
+import com.example.data.remote.OpenSourceApiClient
+import com.example.data.remote.OpenSourceBundle
+import com.example.domain.AlertDomain
+import com.example.domain.AlertEngine
+import com.example.domain.AlertRuleConfig
+import com.example.domain.AlertSeverity
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+
+class MeridianRepository(private val dao: MeridianDao) {
+
+    val savedQuestionIds: Flow<Set<Int>> = dao.observeSavedQuestionIds().map { it.toSet() }
+    val savedBookIds: Flow<Set<String>> = dao.observeSavedBookIds().map { it.toSet() }
+
+    private val _openSourceBundle = MutableStateFlow(OpenSourceBundle())
+    val openSourceBundle: StateFlow<OpenSourceBundle> = _openSourceBundle.asStateFlow()
+
+    val alertRules: Flow<List<AlertRuleConfig>> = dao.observeAlertRules().map { entities ->
+        if (entities.isEmpty()) {
+            AlertEngine.defaultRules
+        } else {
+            val mapped = entities.associate { entity ->
+                val domain = runCatching { AlertDomain.valueOf(entity.domainName) }.getOrNull()
+                val severity = runCatching { AlertSeverity.valueOf(entity.minSeverityName) }
+                    .getOrDefault(AlertSeverity.MODERATE)
+                domain to AlertRuleConfig(
+                    domain = domain ?: AlertDomain.SAFETY,
+                    enabled = entity.enabled,
+                    absoluteThresholdPct = entity.absoluteThresholdPct,
+                    historicalZScoreThreshold = entity.historicalZScoreThreshold,
+                    minPersistenceDays = entity.minPersistenceDays,
+                    minSeverity = severity,
+                    includeIndonesia = entity.includeIndonesia,
+                    includeInternational = entity.includeInternational,
+                    minConfidencePct = entity.minConfidencePct
+                )
+            }.filterKeys { it != null }
+            AlertEngine.defaultRules.map { default -> mapped[default.domain] ?: default }
+        }
+    }
+
+    val interestEnabledMap: Flow<Map<String, Boolean>> = dao.observeInterestPrefs().map { list ->
+        list.associate { it.topicId to it.enabled }
+    }
+
+    suspend fun loadCachedOpenSourceData() {
+        var bundle = _openSourceBundle.value
+        val states = bundle.feedStates.toMutableMap()
+
+        dao.getApiCache(FeedSourceId.GDELT_NEWS.name)?.let { cached ->
+            runCatching {
+                val enArticles = OpenSourceApiClient.parseGdeltDocBundle(cached.rawJson)
+                val idArticles = OpenSourceApiClient.parseGdeltIndonesianBundle(cached.rawJson)
+                enArticles to idArticles
+            }
+                .onSuccess { (enArticles, idArticles) ->
+                    bundle = bundle.copy(gdeltArticles = enArticles, gdeltArticlesId = idArticles)
+                    states[FeedSourceId.GDELT_NEWS] = FeedState(
+                        FeedSourceId.GDELT_NEWS, FeedStatus.CACHED, cached.fetchedAtMillis
+                    )
+                }
+        }
+        dao.getApiCache(FeedSourceId.FRANKFURTER_FX.name)?.let { cached ->
+            runCatching { OpenSourceApiClient.parseFrankfurterBundle(cached.rawJson) }
+                .onSuccess { fx ->
+                    bundle = bundle.copy(fx = fx)
+                    states[FeedSourceId.FRANKFURTER_FX] = FeedState(
+                        FeedSourceId.FRANKFURTER_FX, FeedStatus.CACHED, cached.fetchedAtMillis
+                    )
+                }
+        }
+        dao.getApiCache(FeedSourceId.WORLD_BANK.name)?.let { cached ->
+            runCatching { OpenSourceApiClient.parseWorldBankBundle(cached.rawJson) }
+                .onSuccess { (series, peers) ->
+                    bundle = bundle.copy(worldBankSeries = series, worldBankPeerLabels = peers)
+                    states[FeedSourceId.WORLD_BANK] = FeedState(
+                        FeedSourceId.WORLD_BANK, FeedStatus.CACHED, cached.fetchedAtMillis
+                    )
+                }
+        }
+        dao.getApiCache(FeedSourceId.USGS_QUAKES.name)?.let { cached ->
+            runCatching { OpenSourceApiClient.parseUsgsBundle(cached.rawJson) }
+                .onSuccess { quakes ->
+                    bundle = bundle.copy(earthquakes = quakes)
+                    states[FeedSourceId.USGS_QUAKES] = FeedState(
+                        FeedSourceId.USGS_QUAKES, FeedStatus.CACHED, cached.fetchedAtMillis
+                    )
+                }
+        }
+        dao.getApiCache(FeedSourceId.WIKIMEDIA.name)?.let { cached ->
+            runCatching { OpenSourceApiClient.parseWikimediaToday(cached.rawJson) }
+                .onSuccess { (label, events) ->
+                    bundle = bundle.copy(wikiDateLabel = label, wikiEvents = events)
+                    states[FeedSourceId.WIKIMEDIA] = FeedState(
+                        FeedSourceId.WIKIMEDIA, FeedStatus.CACHED, cached.fetchedAtMillis
+                    )
+                }
+        }
+        dao.getApiCache(FeedSourceId.OPEN_METEO_WEATHER.name)?.let { cached ->
+            runCatching { OpenSourceApiClient.parseOpenMeteoWeather(cached.rawJson) }
+                .onSuccess { cities ->
+                    bundle = bundle.copy(weatherCities = cities)
+                    states[FeedSourceId.OPEN_METEO_WEATHER] = FeedState(
+                        FeedSourceId.OPEN_METEO_WEATHER, FeedStatus.CACHED, cached.fetchedAtMillis
+                    )
+                }
+        }
+
+        _openSourceBundle.value = bundle.copy(feedStates = states)
+    }
+
+    suspend fun refreshAllOpenSourceFeeds() = coroutineScope {
+        val current = _openSourceBundle.value
+        val loadingStates = current.feedStates.toMutableMap().apply {
+            listOf(
+                FeedSourceId.GDELT_NEWS,
+                FeedSourceId.FRANKFURTER_FX,
+                FeedSourceId.WORLD_BANK,
+                FeedSourceId.USGS_QUAKES,
+                FeedSourceId.WIKIMEDIA,
+                FeedSourceId.OPEN_METEO_WEATHER
+            ).forEach { id ->
+                this[id] = (this[id] ?: FeedState(id)).copy(status = FeedStatus.LOADING, message = null)
+            }
+        }
+        _openSourceBundle.value = current.copy(feedStates = loadingStates)
+
+        val now = System.currentTimeMillis()
+        val gdeltJob = async {
+            runCatching {
+                val raw = OpenSourceApiClient.fetchGdeltDocBundleJson()
+                val enArticles = OpenSourceApiClient.parseGdeltDocBundle(raw)
+                val idArticles = OpenSourceApiClient.parseGdeltIndonesianBundle(raw)
+                dao.upsertApiCache(ApiCacheEntity(FeedSourceId.GDELT_NEWS.name, raw, now))
+                enArticles to idArticles
+            }
+        }
+        val fxJob = async {
+            runCatching {
+                val raw = OpenSourceApiClient.fetchFrankfurterBundleJson()
+                val parsed = OpenSourceApiClient.parseFrankfurterBundle(raw)
+                dao.upsertApiCache(ApiCacheEntity(FeedSourceId.FRANKFURTER_FX.name, raw, now))
+                parsed
+            }
+        }
+        val wbJob = async {
+            runCatching {
+                val raw = OpenSourceApiClient.fetchWorldBankBundleJson()
+                val parsed = OpenSourceApiClient.parseWorldBankBundle(raw)
+                dao.upsertApiCache(ApiCacheEntity(FeedSourceId.WORLD_BANK.name, raw, now))
+                parsed
+            }
+        }
+        val usgsJob = async {
+            runCatching {
+                val raw = OpenSourceApiClient.fetchUsgsBundleJson()
+                val parsed = OpenSourceApiClient.parseUsgsBundle(raw)
+                dao.upsertApiCache(ApiCacheEntity(FeedSourceId.USGS_QUAKES.name, raw, now))
+                parsed
+            }
+        }
+        val wikiJob = async {
+            runCatching {
+                val raw = OpenSourceApiClient.fetchWikimediaTodayJson()
+                val parsed = OpenSourceApiClient.parseWikimediaToday(raw)
+                dao.upsertApiCache(ApiCacheEntity(FeedSourceId.WIKIMEDIA.name, raw, now))
+                parsed
+            }
+        }
+        val weatherJob = async {
+            runCatching {
+                val raw = OpenSourceApiClient.fetchOpenMeteoWeatherJson()
+                val parsed = OpenSourceApiClient.parseOpenMeteoWeather(raw)
+                dao.upsertApiCache(ApiCacheEntity(FeedSourceId.OPEN_METEO_WEATHER.name, raw, now))
+                parsed
+            }
+        }
+
+        val gdeltRes = gdeltJob.await()
+        val fxRes = fxJob.await()
+        val wbRes = wbJob.await()
+        val usgsRes = usgsJob.await()
+        val wikiRes = wikiJob.await()
+        val weatherRes = weatherJob.await()
+
+        val base = _openSourceBundle.value
+        val nextStates = base.feedStates.toMutableMap()
+
+        val (nextGdeltEn, nextGdeltId) = gdeltRes.fold(
+            onSuccess = {
+                nextStates[FeedSourceId.GDELT_NEWS] = FeedState(FeedSourceId.GDELT_NEWS, FeedStatus.LIVE, now)
+                it
+            },
+            onFailure = { err ->
+                nextStates[FeedSourceId.GDELT_NEWS] = FeedState(
+                    FeedSourceId.GDELT_NEWS,
+                    if (base.gdeltArticles.isNotEmpty() || base.gdeltArticlesId.isNotEmpty()) FeedStatus.CACHED else FeedStatus.ERROR,
+                    nextStates[FeedSourceId.GDELT_NEWS]?.lastUpdatedMillis,
+                    err.message
+                )
+                base.gdeltArticles to base.gdeltArticlesId
+            }
+        )
+
+        val nextFx = fxRes.fold(
+            onSuccess = {
+                nextStates[FeedSourceId.FRANKFURTER_FX] = FeedState(FeedSourceId.FRANKFURTER_FX, FeedStatus.LIVE, now)
+                it
+            },
+            onFailure = { err ->
+                nextStates[FeedSourceId.FRANKFURTER_FX] = FeedState(
+                    FeedSourceId.FRANKFURTER_FX,
+                    if (base.fx != null) FeedStatus.CACHED else FeedStatus.ERROR,
+                    nextStates[FeedSourceId.FRANKFURTER_FX]?.lastUpdatedMillis,
+                    err.message
+                )
+                base.fx
+            }
+        )
+
+        val (nextWbSeries, nextWbPeers) = wbRes.fold(
+            onSuccess = {
+                nextStates[FeedSourceId.WORLD_BANK] = FeedState(FeedSourceId.WORLD_BANK, FeedStatus.LIVE, now)
+                it
+            },
+            onFailure = { err ->
+                nextStates[FeedSourceId.WORLD_BANK] = FeedState(
+                    FeedSourceId.WORLD_BANK,
+                    if (base.worldBankSeries.isNotEmpty()) FeedStatus.CACHED else FeedStatus.ERROR,
+                    nextStates[FeedSourceId.WORLD_BANK]?.lastUpdatedMillis,
+                    err.message
+                )
+                base.worldBankSeries to base.worldBankPeerLabels
+            }
+        )
+
+        val nextQuakes = usgsRes.fold(
+            onSuccess = {
+                nextStates[FeedSourceId.USGS_QUAKES] = FeedState(FeedSourceId.USGS_QUAKES, FeedStatus.LIVE, now)
+                it
+            },
+            onFailure = { err ->
+                nextStates[FeedSourceId.USGS_QUAKES] = FeedState(
+                    FeedSourceId.USGS_QUAKES,
+                    if (base.earthquakes.isNotEmpty()) FeedStatus.CACHED else FeedStatus.ERROR,
+                    nextStates[FeedSourceId.USGS_QUAKES]?.lastUpdatedMillis,
+                    err.message
+                )
+                base.earthquakes
+            }
+        )
+
+        val (nextWikiDate, nextWikiEvents) = wikiRes.fold(
+            onSuccess = {
+                nextStates[FeedSourceId.WIKIMEDIA] = FeedState(FeedSourceId.WIKIMEDIA, FeedStatus.LIVE, now)
+                it
+            },
+            onFailure = { err ->
+                nextStates[FeedSourceId.WIKIMEDIA] = FeedState(
+                    FeedSourceId.WIKIMEDIA,
+                    if (base.wikiEvents.isNotEmpty()) FeedStatus.CACHED else FeedStatus.ERROR,
+                    nextStates[FeedSourceId.WIKIMEDIA]?.lastUpdatedMillis,
+                    err.message
+                )
+                base.wikiDateLabel to base.wikiEvents
+            }
+        )
+
+        val nextWeather = weatherRes.fold(
+            onSuccess = {
+                nextStates[FeedSourceId.OPEN_METEO_WEATHER] = FeedState(FeedSourceId.OPEN_METEO_WEATHER, FeedStatus.LIVE, now)
+                it
+            },
+            onFailure = { err ->
+                nextStates[FeedSourceId.OPEN_METEO_WEATHER] = FeedState(
+                    FeedSourceId.OPEN_METEO_WEATHER,
+                    if (base.weatherCities.isNotEmpty()) FeedStatus.CACHED else FeedStatus.ERROR,
+                    nextStates[FeedSourceId.OPEN_METEO_WEATHER]?.lastUpdatedMillis,
+                    err.message
+                )
+                base.weatherCities
+            }
+        )
+
+        _openSourceBundle.value = OpenSourceBundle(
+            gdeltArticles = nextGdeltEn,
+            gdeltArticlesId = nextGdeltId,
+            fx = nextFx,
+            worldBankSeries = nextWbSeries,
+            worldBankPeerLabels = nextWbPeers,
+            earthquakes = nextQuakes,
+            weatherCities = nextWeather,
+            wikiEvents = nextWikiEvents,
+            wikiDateLabel = nextWikiDate,
+            feedStates = nextStates
+        )
+    }
+
+    /**
+     * ReadYou-style offline-first article reader extraction backed by Readability4J + Room cache.
+     */
+    suspend fun loadReaderArticle(article: LiveNewsArticle): Result<ExtractedReaderArticle> {
+        val cacheKey = "READER_${article.url.hashCode()}"
+        dao.getApiCache(cacheKey)?.let { cached ->
+            val restored = runCatching { ArticleReaderExtractor.deserializeFromJson(cached.rawJson) }.getOrNull()
+            if (restored != null) {
+                return Result.success(restored)
+            }
+        }
+        return runCatching {
+            val extracted = ArticleReaderExtractor.fetchAndExtract(article)
+            dao.upsertApiCache(
+                ApiCacheEntity(
+                    sourceKey = cacheKey,
+                    rawJson = ArticleReaderExtractor.serializeToJson(extracted),
+                    fetchedAtMillis = System.currentTimeMillis()
+                )
+            )
+            extracted
+        }
+    }
+
+    suspend fun searchOpenLibrary(query: String): Result<List<LiveOpenLibraryBook>> {
+        return runCatching { OpenSourceApiClient.searchOpenLibrary(query) }
+    }
+
+    suspend fun toggleSavedQuestion(questionId: Int, currentlySaved: Boolean) {
+        if (currentlySaved) dao.deleteSavedQuestion(questionId)
+        else dao.saveQuestion(SavedQuestionEntity(questionId = questionId))
+    }
+
+    suspend fun toggleSavedBook(bookId: String, currentlySaved: Boolean) {
+        if (currentlySaved) dao.deleteSavedBook(bookId)
+        else dao.saveBook(SavedBookEntity(bookId = bookId))
+    }
+
+    suspend fun updateAlertRule(rule: AlertRuleConfig) {
+        dao.upsertAlertRule(
+            AlertRuleEntity(
+                domainName = rule.domain.name,
+                enabled = rule.enabled,
+                absoluteThresholdPct = rule.absoluteThresholdPct,
+                historicalZScoreThreshold = rule.historicalZScoreThreshold,
+                minPersistenceDays = rule.minPersistenceDays,
+                minSeverityName = rule.minSeverity.name,
+                includeIndonesia = rule.includeIndonesia,
+                includeInternational = rule.includeInternational,
+                minConfidencePct = rule.minConfidencePct
+            )
+        )
+    }
+
+    suspend fun resetAlertRules() {
+        dao.clearAlertRules()
+    }
+
+    suspend fun setInterestEnabled(topicId: String, enabled: Boolean) {
+        dao.upsertInterestPref(InterestPrefEntity(topicId = topicId, enabled = enabled))
+    }
+}
