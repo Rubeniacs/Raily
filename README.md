@@ -7,28 +7,43 @@
 *Satu halaman feed vertikal bergaya editorial yang mengalir mulus untuk memahami kebijakan pemerintah, ekonomi global, terobosan sains, dan riset teknologi — dikurasi dari dokumen & sumber primer terbuka, disajikan bersih tanpa sekat kategori berita konvensional.*
 
 <p>
+  <img src="https://img.shields.io/badge/Version-v2.0.0-C82E29?style=flat-square" alt="Version 2.0.0" />
   <img src="https://img.shields.io/badge/Android-Kotlin%20%2B%20Jetpack%20Compose-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android Kotlin Jetpack Compose" />
   <img src="https://img.shields.io/badge/Backend-Python%20FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="Python FastAPI" />
   <img src="https://img.shields.io/badge/Database-PostgreSQL%2016%20%2B%20Room%20v5-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16 and Room v5" />
   <img src="https://img.shields.io/badge/Tests-39%2F39%20Passing-266B4B?style=flat-square" alt="39 of 39 Tests Passing" />
-  <img src="https://img.shields.io/badge/Bahasa-ID%20%7C%20EN-C82E29?style=flat-square" alt="Bilingual ID EN" />
+  <img src="https://img.shields.io/badge/Bahasa-ID%20%7C%20EN-1F4E8C?style=flat-square" alt="Bilingual ID EN" />
 </p>
 
-**[Unduh APK Android (`raily.apk`)](https://github.com/Rubeniacs/Raily/releases/tag/latest)** · [Dokumentasi](./docs/README.md) · [Front-End](./docs/01-frontend-android.md) · [Back-End](./docs/02-backend-api-pipeline.md) · [Tech Stack](./docs/03-tech-stack-dan-opensource.md) · [Handover Developer](./docs/04-tanggung-jawab-developer-berikutnya.md) · [Laporan QA & Produksi](./docs/05-qa-dan-kesiapan-produksi.md)
+<p>
+  <a href="https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.0.0.apk">
+    <img src="https://img.shields.io/badge/Download%20APK-Raily%20v2.0.0%20(Latest)-C82E29?style=for-the-badge&logo=android&logoColor=white" alt="Download Raily v2.0.0 APK" />
+  </a>
+</p>
+
+[Halaman Releases](https://github.com/Rubeniacs/Raily/releases/tag/latest) · [Dokumentasi](./docs/README.md) · [Front-End](./docs/01-frontend-android.md) · [Back-End](./docs/02-backend-api-pipeline.md) · [Tech Stack](./docs/03-tech-stack-dan-opensource.md) · [Handover Developer](./docs/04-tanggung-jawab-developer-berikutnya.md) · [Laporan QA & Produksi](./docs/05-qa-dan-kesiapan-produksi.md)
 
 </div>
 
 ---
 
-## Unduh & Instal di HP Android
+## Unduh Aplikasi Raily (Versi Terbaru `v2.0.0`)
 
-File **`raily.apk`** dibangun otomatis oleh GitHub Actions setiap kali ada pembaruan di branch `main`:
+Aplikasi Android terbaru dibangun otomatis oleh GitHub Actions setiap kali branch `main` diperbarui:
 
-1. Buka **[Halaman Release Raily (Latest)](https://github.com/Rubeniacs/Raily/releases/tag/latest)** atau unduh langsung dari browser HP Android Anda:
-   - **`https://github.com/Rubeniacs/Raily/releases/download/latest/raily.apk`**
-2. Buka file `raily.apk` setelah unduhan selesai.
-3. Aktifkan **Izinkan dari sumber ini (*Allow from this source*)** bila diminta Android, lalu ketuk **Instal**.
-4. **Syarat**: Android **7.0 (API 24)+** dengan koneksi internet aktif. Aplikasi langsung bekerja mandiri (*standalone*) tanpa perlu memasukkan API key apa pun.
+| Versi | File APK | Tautan Unduh Langsung | Keterangan |
+| :--- | :--- | :--- | :--- |
+| **`v2.0.0` (Terbaru)** | `raily-v2.0.0.apk` | **[Unduh `raily-v2.0.0.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.0.0.apk)** | Direkomendasikan (bebas cache file lama di browser HP) |
+| **Latest Alias** | `raily.apk` | **[Unduh `raily.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily.apk)** | Tautan permanen ke build terbaru |
+| **Semua Rilis** | Releases | **[Buka Halaman GitHub Releases](https://github.com/Rubeniacs/Raily/releases/tag/latest)** | Lihat catatan rilis & daftar aset lengkap |
+
+### Cara Instal di HP Android
+
+1. Jika sebelumnya pernah menginstal Raily versi lama di HP, **uninstall dulu aplikasi Raily lama** agar tidak terjadi konflik *signing* APK.
+2. Ketuk tombol **[Download APK — Raily v2.0.0](https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.0.0.apk)** di atas langsung dari browser HP Android Anda.
+3. Buka file `raily-v2.0.0.apk` setelah unduhan selesai.
+4. Aktifkan **Izinkan dari sumber ini (*Allow from this source*)** bila diminta Android, lalu ketuk **Instal**.
+5. **Syarat**: Android **7.0 (API 24)+** dengan koneksi internet aktif. Aplikasi langsung bekerja mandiri (*standalone*) tanpa perlu konfigurasi API key apa pun.
 
 ---
 
@@ -77,7 +92,7 @@ flowchart LR
 
 ## Ringkasan Teknologi
 
-### Front-End Android (`app/` — `com.raily.editorial`, `v1.0.0`)
+### Front-End Android (`app/` — `com.raily.editorial`, `v2.0.0`)
 
 - **Antarmuka**: Jetpack Compose Material 3, arsitektur halaman tunggal (*single-page vertical feed*), `NewsprintBackdrop` gelombang geometri dua warna, tipografi `Newsreader` & `Public Sans`, mode Siang/Malam otomatis & manual, serta switcher **`ID | EN`**.
 - **Mode Baca & Sanitasi Konten**: Ekstraktor artikel penuh berbasis **Readability4J** (`1.0.8`) dan pembersih teks internal yang menghapus seluruh tag HTML, *shortcode*, templat wiki, dan teks teknis sebelum dirender.
