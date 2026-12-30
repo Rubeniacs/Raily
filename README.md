@@ -2,22 +2,22 @@
 
 # R A I L Y
 
-### Single-Page Editorial Intelligence Feed
+### Hybrid Broadsheet World Intelligence & Intellectual Newspaper
 
-*Satu halaman feed vertikal bergaya editorial yang mengalir mulus untuk memahami kebijakan pemerintah, ekonomi global, terobosan sains, dan riset teknologi — dikurasi dari dokumen & sumber primer terbuka, disajikan bersih tanpa sekat kategori berita konvensional.*
+*Pengalaman koran broadsheet editorial untuk memahami kebijakan pemerintah, ekonomi global, terobosan sains, dan riset teknologi — dikurasi dari dokumen & sumber primer dunia, disajikan bersih dalam Bahasa Indonesia & Inggris tanpa teks teknis atau lisensi.*
 
 <p>
-  <img src="https://img.shields.io/badge/Version-v2.0.0-C82E29?style=flat-square" alt="Version 2.0.0" />
+  <img src="https://img.shields.io/badge/Version-v2.2.0-C82E29?style=flat-square" alt="Version 2.2.0" />
   <img src="https://img.shields.io/badge/Android-Kotlin%20%2B%20Jetpack%20Compose-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android Kotlin Jetpack Compose" />
   <img src="https://img.shields.io/badge/Backend-Python%20FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="Python FastAPI" />
   <img src="https://img.shields.io/badge/Database-PostgreSQL%2016%20%2B%20Room%20v5-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16 and Room v5" />
-  <img src="https://img.shields.io/badge/Tests-39%2F39%20Passing-266B4B?style=flat-square" alt="39 of 39 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-40%2F40%20Passing-266B4B?style=flat-square" alt="40 of 40 Tests Passing" />
   <img src="https://img.shields.io/badge/Bahasa-ID%20%7C%20EN-1F4E8C?style=flat-square" alt="Bilingual ID EN" />
 </p>
 
 <p>
-  <a href="https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.0.0.apk">
-    <img src="https://img.shields.io/badge/Download%20APK-Raily%20v2.0.0%20(Latest)-C82E29?style=for-the-badge&logo=android&logoColor=white" alt="Download Raily v2.0.0 APK" />
+  <a href="https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.2.0.apk">
+    <img src="https://img.shields.io/badge/Download%20APK-Raily%20v2.2.0%20(Latest)-C82E29?style=for-the-badge&logo=android&logoColor=white" alt="Download Raily v2.2.0 APK" />
   </a>
   &nbsp;
   <a href="https://github.com/Rubeniacs/Raily/releases/download/v1.0.0-demo/raily-v1.0.0-demo.apk">
@@ -37,16 +37,16 @@ Aplikasi Android dibangun otomatis oleh GitHub Actions dan tersedia dalam dua pi
 
 | Versi | File APK | Tautan Unduh Langsung | Keterangan |
 | :--- | :--- | :--- | :--- |
-| **`v2.0.0` (Terbaru)** | `raily-v2.0.0.apk` | **[Unduh `raily-v2.0.0.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.0.0.apk)** | Versi terbaru — 1 halaman *scrolling feed*, `ID \| EN`, bebas teks teknis/lisensi |
-| **Latest Alias** | `raily.apk` | **[Unduh `raily.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily.apk)** | Tautan permanen ke build terbaru (`v2.0.0`) |
-| **`v1.0.0-demo` (Versi Demo)** | `raily-v1.0.0-demo.apk` | **[Unduh `raily-v1.0.0-demo.apk`](https://github.com/Rubeniacs/Raily/releases/download/v1.0.0-demo/raily-v1.0.0-demo.apk)** | Versi demo kemarin — *broadsheet* 3-tab (`Briefing · Jelajah · Pustaka`, `General & Personal`) |
-| **Semua Rilis** | Releases | **[Buka Halaman GitHub Releases](https://github.com/Rubeniacs/Raily/releases)** | Lihat seluruh rilis (`v2.0.0` & `v1.0.0-demo`) beserta catatan lengkap |
+| **`v2.2.0` (Terbaru)** | `raily-v2.2.0.apk` | **[Unduh `raily-v2.2.0.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.2.0.apk)** | Versi terbaru — *Hybrid Broadsheet* 3-tab (`General · Dunia` & `Personal · Jurnal`), tanggal & headline rapi, `ID \| EN`, bebas teks teknis/lisensi & durasi baca |
+| **Latest Alias** | `raily.apk` | **[Unduh `raily.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily.apk)** | Tautan permanen ke build terbaru (`v2.2.0`) |
+| **`v1.0.0-demo` (Versi Demo)** | `raily-v1.0.0-demo.apk` | **[Unduh `raily-v1.0.0-demo.apk`](https://github.com/Rubeniacs/Raily/releases/download/v1.0.0-demo/raily-v1.0.0-demo.apk)** | Versi demo arsip awal |
+| **Semua Rilis** | Releases | **[Buka Halaman GitHub Releases](https://github.com/Rubeniacs/Raily/releases)** | Lihat seluruh rilis (`v2.2.0` & `v1.0.0-demo`) beserta catatan lengkap |
 
 ### Cara Instal di HP Android
 
 1. Jika sebelumnya pernah menginstal Raily versi lama di HP, **uninstall dulu aplikasi Raily lama** agar tidak terjadi konflik *signing* APK.
-2. Ketuk tombol **[Download APK — Raily v2.0.0](https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.0.0.apk)** di atas langsung dari browser HP Android Anda.
-3. Buka file `raily-v2.0.0.apk` setelah unduhan selesai.
+2. Ketuk tombol **[Download APK — Raily v2.2.0](https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.2.0.apk)** di atas langsung dari browser HP Android Anda.
+3. Buka file `raily-v2.2.0.apk` setelah unduhan selesai.
 4. Aktifkan **Izinkan dari sumber ini (*Allow from this source*)** bila diminta Android, lalu ketuk **Instal**.
 5. **Syarat**: Android **7.0 (API 24)+** dengan koneksi internet aktif. Aplikasi langsung bekerja mandiri (*standalone*) tanpa perlu konfigurasi API key apa pun.
 
@@ -54,10 +54,10 @@ Aplikasi Android dibangun otomatis oleh GitHub Actions dan tersedia dalam dua pi
 
 ## Pengalaman Pengguna & Keunggulan Raily
 
-- **Satu Halaman *Scrolling Feed* (Tanpa Sekat Topik & Tanpa Multi-Tab)**: Seluruh kiriman terkurasi mengalir dalam **satu *stream* vertikal berkelanjutan** seperti *social editorial feed* — tanpa kotak-kotak kategori kaku (*Olahraga, Sains, Politik, Hiburan*), tanpa bilah navigasi bawah yang memecah halaman, dan tanpa label teknis atau jargon sistem di layar pembaca.
-- **Visual Poster Editorial & Latar Gelombang Geometri Dua Warna**: Setiap kiriman di *feed* tampil dengan foto `4:3` atau kanvas poster tipografi editorial di atas latar benturan dua medan gelombang lingkaran geometri (*Vermilion Crimson × Deep Editorial Cobalt*), dilengkapi mode terang (*Morning Newsprint*) dan gelap (*Evening Charcoal*).
-- **Tipografi Baca Bersih & Nyaman**: Seluruh teks artikel menggunakan perataan kiri-kanan (*justified*) dengan spasi indentasi di awal paragraf, bebas potongan kode HTML/markdown/lisensi mentah, mendukung fitur **Baca Artikel Penuh**, **Simpan Markah (*Saved*)**, **Catatan Pribadi (*My Note*)**, pencarian instan, filter **`Semua | Harian | Bulanan`**, serta pilihan bahasa **`ID | EN`**.
-- **Mesin Kurasi 150 Pertanyaan Riset di Balik Layar**: Di belakang antarmuka yang sederhana, Raily menyaring sumber primer dunia secara otomatis — mencakup legislasi & regulasi pemerintah (AS, Indonesia, Tiongkok), bank sentral & ekonomi global, makalah ilmiah terbaru (*peer-reviewed* & *preprint*), serta rilis rekayasa resmi dari perusahaan teknologi utama — membuang duplikat dan berita sensasional.
+- **Tata Letak *Hybrid Broadsheet* 3-Tab (`Briefing · Jelajah · Pustaka`)**: Memadukan masthead crimson serif `The Raily` (`General · Dunia` | `Personal · Jurnal`), *Hero Headline Spread* foto ber-*scrim* kontras tinggi dengan *Drop-Cap*, grid 2 kolom bersekat garis tipis, indeks bernomor `01–12`, grafik kurs langsung `USD/IDR` (*Vico*), serta sorotan *Espresso Ink* di atas latar benturan dua gelombang lingkaran geometri (*Morning Newsprint* & *Evening Charcoal*).
+- **Headline & Tanggal Terkurasi Ketat**: Seluruh kiriman diurutkan dari yang paling mutakhir (*newest-first*), otomatis menyaring artikel usang (>90 hari) serta konten hiburan/fandom, dan menampilkan tanggal manusiawi yang utuh (`Hari ini · 30 Des 2026`, `28 Des 2026`) tanpa terpotong.
+- **Tipografi Baca Bersih & Tanpa Label Teknis**: Seluruh teks artikel menggunakan perataan kiri-kanan (*justified*) dengan spasi indentasi di awal paragraf, bebas potongan kode HTML/markdown/lisensi mentah, tanpa teks `CC-BY`, tanpa bar status sumber teknis, dan tanpa teks durasi baca. Mendukung **Baca Artikel Penuh**, **Simpan Markah (*Saved*)**, **Catatan Pribadi (*My Note*)**, **Bagikan (*Share*)**, pencarian instan, filter **`Harian | Bulanan`**, serta pilihan bahasa **`ID | EN`**.
+- **Mesin Kurasi 150 Pertanyaan Riset di Balik Layar**: Di belakang antarmuka editorial yang tenang, Raily menyaring sumber primer dunia secara otomatis — mencakup legislasi & regulasi pemerintah (AS, Indonesia, Tiongkok), bank sentral & ekonomi global (*Federal Reserve, BIS, Bank of England, WTO*), makalah ilmiah terbaru (*Nature, NASA, arXiv, OpenAlex*), serta rilis rekayasa resmi dari perusahaan teknologi utama.
 
 ---
 
@@ -97,9 +97,9 @@ flowchart LR
 
 ## Ringkasan Teknologi
 
-### Front-End Android (`app/` — `com.raily.editorial`, `v2.0.0`)
+### Front-End Android (`app/` — `com.raily.editorial`, `v2.2.0`)
 
-- **Antarmuka**: Jetpack Compose Material 3, arsitektur halaman tunggal (*single-page vertical feed*), `NewsprintBackdrop` gelombang geometri dua warna, tipografi `Newsreader` & `Public Sans`, mode Siang/Malam otomatis & manual, serta switcher **`ID | EN`**.
+- **Antarmuka**: Jetpack Compose Material 3, tata letak *Hybrid Broadsheet* 3-tab (`Briefing · Jelajah · Pustaka`), `NewsprintBackdrop` gelombang geometri dua warna, tipografi `Newsreader` & `Public Sans`, grafik `Vico`, mode Siang/Malam, serta switcher **`ID | EN`**.
 - **Mode Baca & Sanitasi Konten**: Ekstraktor artikel penuh berbasis **Readability4J** (`1.0.8`) dan pembersih teks internal yang menghapus seluruh tag HTML, *shortcode*, templat wiki, dan teks teknis sebelum dirender.
 - **Penyimpanan Lokal**: **Room SQLite v5** (`exportSchema = true`, migrasi non-destruktif `MIGRATION_2_3`, `MIGRATION_3_4`, dan `MIGRATION_4_5`) untuk cache *feed* offline, daftar kiriman tersimpan, dan catatan pribadi pengguna.
 - **Keamanan**: `network_security_config.xml` wajib HTTPS, `allowBackup="false"`, batas ukuran respons `2 MB`, R8/ProGuard pada build rilis, dan nol kredensial rahasia di dalam APK.

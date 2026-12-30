@@ -89,12 +89,12 @@ class MeridianRepository(private val dao: MeridianDao) {
 
     suspend fun loadCachedOpenSourceData() {
         // Permanently delete any legacy cached articles/pages from earlier versions
-        runCatching { dao.purgeLegacyCacheExcept("RAILY_FEED_CLEAN_V5") }
+        runCatching { dao.purgeLegacyCacheExcept("RAILY_FEED_HYBRID_V7") }
 
         val bundle = _openSourceBundle.value
         val states = bundle.feedStates.toMutableMap()
 
-        dao.getApiCache("RAILY_FEED_CLEAN_V5")?.let { cached ->
+        dao.getApiCache("RAILY_FEED_HYBRID_V7")?.let { cached ->
             runCatching { IntelligenceV2Fetcher.deserializeEdition(cached.rawJson) }
                 .onSuccess { restored -> _v2Edition.value = restored }
         }
@@ -141,7 +141,7 @@ class MeridianRepository(private val dao: MeridianDao) {
                     _v2Edition.value = edition
                     dao.upsertApiCache(
                         ApiCacheEntity(
-                            sourceKey = "RAILY_FEED_CLEAN_V5",
+                            sourceKey = "RAILY_FEED_HYBRID_V7",
                             rawJson = IntelligenceV2Fetcher.serializeEdition(edition),
                             fetchedAtMillis = now
                         )

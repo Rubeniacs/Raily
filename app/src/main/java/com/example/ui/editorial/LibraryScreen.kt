@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.remote.IntelligenceV2Fetcher
 import com.example.domain.AppLanguage
 import com.example.domain.EditorialArticle
 import com.example.domain.V2BriefingItem
@@ -174,15 +175,15 @@ fun LibraryScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = if (isId) "Belum Ada Dossier atau Catatan Tersimpan"
-                                else "No Saved Dossiers or Notes Yet",
+                                text = if (isId) "Belum Ada Artikel atau Catatan Tersimpan"
+                                else "No Saved Stories or Notes Yet",
                                 style = MaterialTheme.typography.headlineSmall.copy(fontFamily = NewsreaderSerif),
                                 color = p.inkPrimary,
                                 textAlign = TextAlign.Center
                             )
                             Text(
-                                text = if (isId) "Simpan perkembangan penting atau tulis catatan riset dari halaman Briefing untuk membangun memori intelektual Anda."
-                                else "Bookmark key developments or write research notes from any Briefing dossier to build your persistent knowledge memory.",
+                                text = if (isId) "Simpan perkembangan penting atau tulis catatan pribadi dari halaman Briefing untuk membangun arsip bacaan Anda."
+                                else "Bookmark key stories or write personal notes from any Briefing article to build your reading archive.",
                                 style = MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center),
                                 color = p.inkSecondary
                             )
@@ -204,7 +205,7 @@ fun LibraryScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 CategoryKicker(
-                                    label = "${item.questionCode} · ${item.sourceName}",
+                                    label = item.sourceName,
                                     squareColor = p.mastheadRed
                                 )
                                 IconButton(
@@ -224,6 +225,14 @@ fun LibraryScreen(
                                 style = MaterialTheme.typography.headlineSmall.copy(fontFamily = NewsreaderSerif),
                                 color = p.inkPrimary
                             )
+                            val savedDate = IntelligenceV2Fetcher.formatCompactDate(item.publishedDate, lang)
+                            if (savedDate.isNotBlank()) {
+                                Text(
+                                    text = savedDate,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = p.inkMuted
+                                )
+                            }
                             if (note != null && note.noteText.isNotBlank()) {
                                 Text(
                                     text = "\"${note.noteText}\"",
@@ -349,8 +358,9 @@ fun LibraryScreen(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
+                            val docDate = IntelligenceV2Fetcher.formatCompactDate(item.publishedDate, lang)
                             Text(
-                                text = "${item.questionCode} · ${item.sourceName} · ${item.publishedDate}",
+                                text = if (docDate.isNotBlank()) "${item.sourceName}  ·  $docDate" else item.sourceName,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = p.accentWorld
                             )

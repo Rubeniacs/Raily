@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.catalog.DemoEditionCatalog
+import com.example.data.remote.IntelligenceV2Fetcher
 import com.example.domain.AppLanguage
 import com.example.domain.EditorialArticle
 import com.example.domain.ElectionRegion
@@ -253,7 +254,7 @@ fun ExploreScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = q.code,
+                                text = "#${q.number.toString().padStart(2, '0')}",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (matchedItem != null) p.mastheadRed else p.inkSecondary
                             )
@@ -346,6 +347,14 @@ fun ExploreScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = p.inkSecondary
                             )
+                            val techDate = IntelligenceV2Fetcher.formatCompactDate(item.publishedDate, lang)
+                            if (techDate.isNotBlank()) {
+                                Text(
+                                    text = techDate,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = p.inkMuted
+                                )
+                            }
                             HairlineDivider(modifier = Modifier.padding(top = 6.dp))
                         }
                     }

@@ -188,6 +188,61 @@ object IntelligenceV2Fetcher {
                     )
                 }.getOrDefault(emptyList())
             }
+            val bisJob = async {
+                runCatching {
+                    fetchGenericRssCandidates(
+                        url = "https://www.bis.org/doclist/bis_fsi_publs.rss",
+                        sourceName = "Bank for International Settlements",
+                        categoryHint = "F",
+                        defaultSection = BriefingSection.ECONOMY_CAPITAL,
+                        todayIso = todayIso,
+                        contentLang = "en",
+                        limit = 3
+                    )
+                }.getOrDefault(emptyList())
+            }
+            val boeJob = async {
+                runCatching {
+                    fetchGenericRssCandidates(
+                        url = "https://www.bankofengland.co.uk/rss/news",
+                        sourceName = "Bank of England",
+                        categoryHint = "F",
+                        defaultSection = BriefingSection.ECONOMY_CAPITAL,
+                        todayIso = todayIso,
+                        contentLang = "en",
+                        limit = 3
+                    )
+                }.getOrDefault(emptyList())
+            }
+            val chinaJob = async {
+                runCatching {
+                    fetchGenericRssCandidates(
+                        url = "https://english.www.gov.cn/rss/policies.xml",
+                        sourceName = "State Council of China",
+                        categoryHint = "E",
+                        defaultSection = BriefingSection.LEGISLATIVE_WATCH,
+                        todayIso = todayIso,
+                        contentLang = "en",
+                        limit = 4
+                    )
+                }.getOrDefault(emptyList())
+            }
+            val natureJob = async {
+                runCatching { fetchNatureScienceCandidates(todayIso) }.getOrDefault(emptyList())
+            }
+            val nasaJob = async {
+                runCatching {
+                    fetchGenericRssCandidates(
+                        url = "https://www.nasa.gov/news-release/feed/",
+                        sourceName = "NASA",
+                        categoryHint = "H",
+                        defaultSection = BriefingSection.SCIENCE_TODAY,
+                        todayIso = todayIso,
+                        contentLang = "en",
+                        limit = 4
+                    )
+                }.getOrDefault(emptyList())
+            }
             val arxivJob = async { runCatching { fetchArxivCandidates(todayIso) }.getOrDefault(emptyList()) }
             val openAlexEnJob = async {
                 runCatching {
@@ -236,38 +291,135 @@ object IntelligenceV2Fetcher {
                 fedRegJob.await() +
                 congressJob.await() +
                 fedReserveJob.await() +
+                bisJob.await() +
+                boeJob.await() +
+                chinaJob.await() +
+                natureJob.await() +
+                nasaJob.await() +
                 wtoJob.await() +
                 convGlobalJob.await() +
                 gvGlobalJob.await() +
                 wikinewsEnJob.await()
         }
 
-        buildCuratedEdition(rawCandidates, todayIso, maxItems = 80)
+        buildCuratedEdition(rawCandidates, todayIso, maxItems = 96)
+    }
+
+    private fun fetchNatureScienceCandidates(todayIso: String): List<V2BriefingItem> {
+        val xml = fetchHttpsText("https://www.nature.com/nature.rss")
+        val doc = Jsoup.parse(xml, "", Parser.xmlParser())
+        return doc.select("item").take(5).mapNotNull { item ->
+            val title = sanitizeClean(item.selectFirst("title")?.text().orEmpty())
+            val link = item.selectFirst("link")?.text()?.trim().orEmpty()
+            val rawDesc = item.selectFirst("description")?.text().orEmpty()
+            val prose = extractCleanParagraphProse(rawDesc)
+            val pub = parseDateToIso(item.selectFirst("dc|date, pubDate")?.text().orEmpty(), todayIso)
+            val img = extractImageFromEntry(item, rawDesc)
+            if (title.isBlank() || !link.startsWith("https://")) return@mapNotNull null
+
+            val (q, matchScore) = PermanentQuestions150Catalog.matchBestQuestion("$title $prose", "H")
+            val cat = PermanentQuestions150Catalog.categoryByCode(q.categoryCode)
+            V2BriefingItem(
+                id = "v2_nature_${link.hashCode()}",
+                questionCode = q.code,
+                categoryCode = q.categoryCode,
+                categoryId = cat.labelId,
+                categoryEn = cat.labelEn,
+                questionId = q.questionId,
+                questionEn = q.questionEn,
+                section = BriefingSection.SCIENCE_TODAY,
+                tier = EditorialTier.WORTH_UNDERSTANDING,
+                verificationStatus = VerificationStatus.CONFIRMED,
+                changeType = "NEW_EVIDENCE",
+                headlineId = title,
+                headlineEn = title,
+                whatHappenedId = prose.ifBlank { title },
+                whatHappenedEn = prose.ifBlank { title },
+                whatChangedId = "Nature",
+                whatChangedEn = "Nature",
+                whyItMattersId = "",
+                whyItMattersEn = "",
+                mechanismId = "",
+                mechanismEn = "",
+                actors = listOf("Nature"),
+                sourceName = "Nature",
+                sourceUrl = link,
+                eventDate = pub,
+                publishedDate = pub,
+                statusLabelId = "Jurnal Ilmiah",
+                statusLabelEn = "Peer-Reviewed",
+                relevanceScore = (86 + (matchScore * 2).toInt()).coerceAtMost(96),
+                contentLang = "en",
+                imageUrl = img,
+                scientificDossier = ScientificDossier(
+                    authors = "Nature Journal",
+                    institutionLab = "Nature",
+                    publishedDate = pub,
+                    methodologyId = "Artikel ilmiah peer-reviewed yang diterbitkan di Nature.",
+                    methodologyEn = "Peer-reviewed scientific publication in Nature.",
+                    evidenceId = prose.take(500),
+                    evidenceEn = prose.take(500),
+                    isPeerReviewed = true,
+                    isReplicated = false,
+                    verificationTier = "PEER_REVIEWED",
+                    limitationsId = "Rujuk makalah lengkap untuk detail metode.",
+                    limitationsEn = "See full paper for methodological scope.",
+                    implicationsId = "Publikasi sains terverifikasi.",
+                    implicationsEn = "Verified scientific publication.",
+                    paperUrl = link
+                )
+            )
+        }
     }
 
     /**
-     * Deduplicates, filters out noise/VOC/gossip, and interleaves diverse publishers so both
-     * the Indonesian stream and English stream scroll smoothly with rich publisher variety.
+     * Deduplicates, filters out noise/VOC/fandom/entertainment fluff & stale items,
+     * and orders strictly newest-first with smart publisher interleaving so Hero Headlines
+     * and Daily slots ALWAYS feature genuinely recent, high-impact stories.
      */
     fun buildCuratedEdition(
         candidates: List<V2BriefingItem>,
         todayIso: String = todayIsoDate(),
-        maxItems: Int = 80
+        maxItems: Int = 96
     ): V2DailyEdition {
         val seenUrls = mutableSetOf<String>()
         val seenTitles = mutableSetOf<String>()
         var duplicates = 0
         val unique = mutableListOf<V2BriefingItem>()
+        val todayDays = isoDateToEpochDays(todayIso)
 
-        for (item in candidates.sortedByDescending { it.relevanceScore }) {
+        val blockedFluff = listOf(
+            "voc ", "dutch east india", "celebrity", "gossip", "horoscope",
+            "halaman utama", "main page", "romance author", "fandom",
+            "film dokumenter", "sutradara film", "box office", "k-pop"
+        )
+
+        val normalizedCandidates = candidates.map { item ->
+            val cleanDate = normalizeToIsoDate(item.publishedDate, todayIso)
+            val ageDays = if (todayDays != null) {
+                val itemDays = isoDateToEpochDays(cleanDate)
+                if (itemDays != null) (todayDays - itemDays).coerceAtLeast(0) else 0
+            } else 0
+            // Automatically tag older (>21 days) items as MONTHLY archive so Daily/Hero stays strictly fresh
+            val effectiveCadence = if (ageDays > 21) CadenceFilter.MONTHLY else item.cadence
+            Triple(item.copy(publishedDate = cleanDate, eventDate = cleanDate, cadence = effectiveCadence), cleanDate, ageDays)
+        }.sortedWith(
+            compareBy<Triple<V2BriefingItem, String, Long>> { it.third / 3L } // bucket by 3-day freshness windows
+                .thenByDescending { it.second } // exact newest ISO date first
+                .thenByDescending { it.first.relevanceScore }
+        )
+
+        for ((item, _, ageDays) in normalizedCandidates) {
+            // Reject stale >90 day items (fixes June/September stale articles hijacking December edition!)
+            if (ageDays > 90) continue
             val normUrl = item.sourceUrl.trim().lowercase()
             val normTitle = item.headlineEn.lowercase().replace(Regex("[^a-z0-9]"), "").take(48)
             if (normUrl in seenUrls || (normTitle.length > 12 && normTitle in seenTitles)) {
                 duplicates++
                 continue
             }
-            val checkBlob = "${item.headlineEn} ${item.whatHappenedEn}".lowercase()
-            if (listOf("voc ", "dutch east india", "celebrity", "gossip", "horoscope", "halaman utama", "main page").any { checkBlob.contains(it) }) {
+            val checkBlob = "${item.headlineEn} ${item.headlineId} ${item.whatHappenedEn}".lowercase()
+            if (blockedFluff.any { checkBlob.contains(it) }) {
                 continue
             }
             seenUrls.add(normUrl)
@@ -275,7 +427,7 @@ object IntelligenceV2Fetcher {
             unique.add(item)
         }
 
-        // Round-robin interleaving across publishers so consecutive scroll items never bunch up
+        // Interleave publishers within freshness buckets so the edition feels varied and fresh
         val byPublisher = unique.groupBy { it.sourceName }.mapValues { it.value.toMutableList() }
         val interleaved = mutableListOf<V2BriefingItem>()
         var addedInPass = true
@@ -289,18 +441,24 @@ object IntelligenceV2Fetcher {
             }
         }
 
+        // Keep newest dates near the top of the final interleaved stream
+        val finalSorted = interleaved.sortedWith(
+            compareByDescending<V2BriefingItem> { it.publishedDate }
+                .thenByDescending { it.relevanceScore }
+        )
+
         val mustKnowTarget = when {
-            interleaved.size >= 10 -> 5
-            interleaved.size >= 4 -> 3
-            else -> interleaved.size.coerceAtMost(3)
+            finalSorted.size >= 10 -> 5
+            finalSorted.size >= 4 -> 3
+            else -> finalSorted.size.coerceAtMost(3)
         }
-        val mustKnowIds = interleaved
+        val mustKnowIds = finalSorted
             .filter { it.verificationStatus != VerificationStatus.SPECULATIVE }
             .take(mustKnowTarget)
             .map { it.id }
             .toSet()
 
-        val finalItems = interleaved.map { item ->
+        val finalItems = finalSorted.map { item ->
             if (item.id in mustKnowIds) item.copy(tier = EditorialTier.MUST_KNOW) else item
         }
 
@@ -313,6 +471,26 @@ object IntelligenceV2Fetcher {
             fetchedAtMillis = System.currentTimeMillis(),
             items = finalItems
         )
+    }
+
+    private fun isoDateToEpochDays(iso: String): Long? {
+        if (iso.length < 10) return null
+        return runCatching {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("Asia/Jakarta")
+            }
+            val parsed = sdf.parse(iso.take(10)) ?: return null
+            parsed.time / 86_400_000L
+        }.getOrNull()
+    }
+
+    private fun normalizeToIsoDate(raw: String, fallback: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.length >= 10 && trimmed[4] == '-' && trimmed[7] == '-') {
+            val y = trimmed.substring(0, 4).toIntOrNull()
+            if (y != null && y in 2020..2035) return trimmed.take(10)
+        }
+        return parseDateToIso(trimmed, fallback)
     }
 
     /**
@@ -879,12 +1057,39 @@ object IntelligenceV2Fetcher {
             trimmed.length >= 10 && trimmed[4] == '-' && trimmed[7] == '-' -> trimmed.take(10)
             trimmed.length >= 8 && trimmed.take(8).all { it.isDigit() } ->
                 "${trimmed.substring(0, 4)}-${trimmed.substring(4, 6)}-${trimmed.substring(6, 8)}"
-            else -> return trimmed
+            else -> parseDateToIso(trimmed, "")
         }
-        val today = todayIsoDate()
-        if (isoCandidate == today) {
-            return if (isId) "Hari ini" else "Today"
+        if (isoCandidate.isBlank()) return ""
+        val formattedDate = runCatching {
+            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val parsed = parser.parse(isoCandidate) ?: return isoCandidate
+            val locale = if (isId) Locale.forLanguageTag("id-ID") else Locale.US
+            val pattern = if (isId) "d MMM yyyy" else "MMM d, yyyy"
+            SimpleDateFormat(pattern, locale).format(parsed)
+        }.getOrDefault(isoCandidate)
+
+        val todayDays = isoDateToEpochDays(todayIsoDate())
+        val itemDays = isoDateToEpochDays(isoCandidate)
+        return when {
+            todayDays != null && itemDays == todayDays ->
+                if (isId) "Hari ini · $formattedDate" else "Today · $formattedDate"
+            todayDays != null && itemDays == todayDays - 1L ->
+                if (isId) "Kemarin · $formattedDate" else "Yesterday · $formattedDate"
+            else -> formattedDate
         }
+    }
+
+    fun formatCompactDate(rawDate: String, language: AppLanguage): String {
+        val trimmed = rawDate.trim()
+        if (trimmed.isBlank()) return ""
+        val isId = language == AppLanguage.ID
+        val isoCandidate = when {
+            trimmed.length >= 10 && trimmed[4] == '-' && trimmed[7] == '-' -> trimmed.take(10)
+            trimmed.length >= 8 && trimmed.take(8).all { it.isDigit() } ->
+                "${trimmed.substring(0, 4)}-${trimmed.substring(4, 6)}-${trimmed.substring(6, 8)}"
+            else -> parseDateToIso(trimmed, "")
+        }
+        if (isoCandidate.isBlank()) return ""
         return runCatching {
             val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             val parsed = parser.parse(isoCandidate) ?: return isoCandidate

@@ -108,6 +108,29 @@ class IntelligenceV2Test {
         val enDate = IntelligenceV2Fetcher.formatHumanDate("2026-08-17", AppLanguage.EN)
         assertTrue(idDate.contains("2026"))
         assertTrue(enDate.contains("2026") && enDate.contains(","))
+
+        val compactId = IntelligenceV2Fetcher.formatCompactDate("2026-12-28", AppLanguage.ID)
+        val compactEn = IntelligenceV2Fetcher.formatCompactDate("2026-12-28", AppLanguage.EN)
+        assertTrue(compactId.contains("2026") && !compactId.contains("00:00"))
+        assertTrue(compactEn.contains("2026") && !compactEn.contains("00:00"))
+    }
+
+    @Test
+    fun recencyFilterRejectsStaleAndFluffItemsAndSortsNewestFirst() {
+        val newest = sampleItem("id_new", "Q017", "B", "https://federalregister.gov/d/new", 80).copy(publishedDate = "2026-12-30")
+        val older = sampleItem("id_old", "Q018", "B", "https://federalregister.gov/d/old", 95).copy(publishedDate = "2026-12-22")
+        val stale = sampleItem("id_stale", "Q019", "B", "https://federalregister.gov/d/stale", 99).copy(publishedDate = "2026-06-20")
+        val fluff = sampleItem("id_fluff", "Q020", "C", "https://example.org/fluff", 99).copy(
+            headlineEn = "How romance author turned a fandom into a force",
+            headlineId = "How romance author turned a fandom into a force",
+            publishedDate = "2026-12-30"
+        )
+
+        val edition = IntelligenceV2Fetcher.buildCuratedEdition(listOf(older, stale, fluff, newest), "2026-12-30")
+        assertEquals(2, edition.selectedCount)
+        assertEquals("id_new", edition.items.first().id)
+        assertFalse(edition.items.any { it.id == "id_stale" })
+        assertFalse(edition.items.any { it.id == "id_fluff" })
     }
 
     private fun sampleItem(id: String, qCode: String, cat: String, url: String, score: Int): V2BriefingItem {

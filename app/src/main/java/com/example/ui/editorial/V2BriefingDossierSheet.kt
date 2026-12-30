@@ -134,10 +134,6 @@ fun V2BriefingDossierSheet(
     }
 
     val activeArticleProse = fullExtractedMarkdown ?: initialText
-    val estimatedMinutes = remember(activeArticleProse) {
-        val words = activeArticleProse.split(Regex("\\s+")).count { it.isNotBlank() }
-        (words / 200).coerceAtLeast(1)
-    }
     val humanDate = remember(item.publishedDate, language) {
         IntelligenceV2Fetcher.formatHumanDate(item.publishedDate, language)
     }
@@ -183,15 +179,13 @@ fun V2BriefingDossierSheet(
                         color = p.mastheadRed,
                         maxLines = 1
                     )
-                    Text(
-                        text = buildString {
-                            if (humanDate.isNotBlank()) append(humanDate)
-                            if (isNotEmpty()) append("  ·  ")
-                            append(if (isId) "$estimatedMinutes mnt baca" else "$estimatedMinutes min read")
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = p.inkSecondary
-                    )
+                    if (humanDate.isNotBlank()) {
+                        Text(
+                            text = humanDate,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.inkSecondary
+                        )
+                    }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -254,6 +248,35 @@ fun V2BriefingDossierSheet(
                     ),
                     color = p.inkPrimary
                 )
+
+                val epistemicCaption = remember(item.id, language) {
+                    when {
+                        item.scientificDossier != null -> {
+                            val sci = item.scientificDossier
+                            if (sci.isPeerReviewed) {
+                                if (isId) "Tinjauan sejawat · Jurnal ilmiah" else "Peer-reviewed · Scientific journal"
+                            } else {
+                                if (isId) "Pra-cetak ilmiah · Menunggu tinjauan sejawat" else "Scientific preprint · Pending peer review"
+                            }
+                        }
+                        item.companyProjectDossier != null -> {
+                            val comp = item.companyProjectDossier
+                            if (isId) "${comp.companyName} · ${comp.stage.label(language)}"
+                            else "${comp.companyName} · ${comp.stage.label(language)}"
+                        }
+                        else -> item.statusLabel(language).takeIf { it.isNotBlank() }
+                    }
+                }
+                if (!epistemicCaption.isNullOrBlank()) {
+                    Text(
+                        text = epistemicCaption,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.4.sp
+                        ),
+                        color = p.accentWorld
+                    )
+                }
 
                 if (!item.imageUrl.isNullOrBlank() && !imageFailed) {
                     AsyncImage(

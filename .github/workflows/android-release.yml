@@ -41,8 +41,8 @@ jobs:
           if [ -f app/build/outputs/apk/debug/Raily.apk ] && [ ! -f app/build/outputs/apk/debug/raily.apk ]; then
             cp app/build/outputs/apk/debug/Raily.apk app/build/outputs/apk/debug/raily.apk
           fi
-          cp app/build/outputs/apk/debug/raily.apk app/build/outputs/apk/debug/raily-v2.0.0.apk
-          ls -lh app/build/outputs/apk/debug/raily.apk app/build/outputs/apk/debug/raily-v2.0.0.apk
+          cp app/build/outputs/apk/debug/raily.apk app/build/outputs/apk/debug/raily-v2.2.0.apk
+          ls -lh app/build/outputs/apk/debug/raily.apk app/build/outputs/apk/debug/raily-v2.2.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -59,15 +59,15 @@ jobs:
           prerelease: true
           make_latest: true
           body: |
-            ## Unduh Aplikasi Raily untuk Android
+            ## Unduh Aplikasi Raily v2.2.0 untuk Android
 
-            Unduh file **`raily.apk`** di bawah ini langsung dari browser HP Android Anda, lalu ketuk untuk menginstal (*aktifkan "Izinkan dari sumber ini / Install unknown apps" bila diminta*).
+            Unduh file **`raily-v2.2.0.apk`** (atau **`raily.apk`**) di bawah ini langsung dari browser HP Android Anda, lalu ketuk untuk menginstal (*jika pernah menginstal versi lama, uninstall dulu versi lama agar tidak bentrok signing APK*).
 
-            ### Sorotan Rilis Ini
-            - **Satu Halaman Scrolling Feed**: Seluruh kiriman terkurasi mengalir mulus dalam satu feed vertikal tanpa sekat kategori kaku atau multi-tab.
-            - **Dua Bahasa Asli (`ID | EN`)**: Beralih cepat antara aliran bacaan Bahasa Indonesia dan Bahasa Inggris, lengkap dengan *pull-to-refresh*, pencarian instan, dan filter `Semua | Harian | Bulanan`.
-            - **Mode Baca Penuh Satu Ketukan**: Paragraf rata kiri-kanan (*justified*) dengan spasi indentasi awal paragraf, pengaturan ukuran huruf `A−/A+`, estimasi waktu baca, tombol **Bagikan (Share)**, **Simpan Markah**, dan **Catatan Pribadi**.
-            - **Visual Editorial & Latar Gelombang Geometri Dua Warna**: Foto artikel `4:3` dengan *fallback* otomatis ke poster tipografi editorial di atas latar gelombang lingkaran geometri (*Morning Newsprint* & *Evening Charcoal*).
+            ### Sorotan Rilis v2.2.0 (Hybrid Broadsheet Editorial)
+            - **Tata Letak Broadsheet 3-Tab (`Briefing · Jelajah · Pustaka`)**: Menggabungkan kepala koran `The Raily` crimson serif (`General · Dunia` | `Personal · Jurnal`), *Hero Headline Spread* foto ber-*scrim* kontras tinggi dengan *Drop-Cap*, grid 2 kolom, indeks bernomor `01–12`, grafik kurs langsung `USD/IDR` (*Vico*), dan sorotan *Espresso Ink* di atas latar gelombang lingkaran geometri dua warna.
+            - **Tanggal & Headline Terkurasi Ketat**: Seluruh artikel diurutkan dari yang paling baru (*newest-first*), menolak berita usang (>90 hari) maupun artikel hiburan/fandom, dan menampilkan tanggal manusiawi yang utuh tanpa terpotong (`Hari ini · 30 Des 2026`, `28 Des 2026`) — tanpa `00:00 UTC` atau `2026-12-28` mentah.
+            - **Antarmuka 100% Bersih**: Tanpa bilah status `5/6 sumber aktif`, tanpa teks `CC-BY 3.0`, tanpa label teknis/lisensi/open-source, tanpa tulisan durasi baca, dan tanpa bentrok teks dengan *status bar* Android.
+            - **Mode Baca Penuh Satu Ketukan**: Paragraf rata kiri-kanan (*justified*) dengan spasi indentasi awal paragraf, kontrol huruf `A−/A+`, **Bagikan (Share)**, **Simpan Markah**, dan **Catatan Pribadi**.
           files: |
             app/build/outputs/apk/debug/raily.apk
-            app/build/outputs/apk/debug/raily-v2.0.0.apk
+            app/build/outputs/apk/debug/raily-v2.2.0.apk
