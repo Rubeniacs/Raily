@@ -3,12 +3,9 @@ package com.example.ui.editorial
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -69,13 +66,11 @@ import com.example.ui.theme.NewsreaderSerif
 
 /**
  * Single Unified Full-Article Reader & Note Sheet.
- * - Renders multi-paragraph justified prose with first-line paragraph indents.
- * - Automatically loads full webpage text in place when a feed summary is short.
- * - Displays clean, human-readable verification context (Peer-Reviewed vs Preprint for science;
- *   development stage & corporate-disclosure reminder for tech announcements) — zero robot codes.
- * - Supports A-/A+ font scaling, native Share, Bookmark, and Personal Notes with linked stories.
+ * - Immediately renders rich multi-paragraph prose with justified alignment & first-line paragraph indents.
+ * - Automatically upgrades short feed abstracts into full multi-paragraph articles in place (no second bottom sheet needed!).
+ * - Includes A-/A+ font scaling, reading time estimate, native Share, Bookmark, collapsible Personal Note, and Original Site link.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun V2BriefingDossierSheet(
     language: AppLanguage,
@@ -111,6 +106,7 @@ fun V2BriefingDossierSheet(
     var isFetchingFullArticle by remember(item.id) { mutableStateOf(false) }
     var imageFailed by remember(item.imageUrl) { mutableStateOf(false) }
 
+    // Automatically upgrade short feed summaries (< 750 chars) to full webpage article text seamlessly in-place
     LaunchedEffect(item.id, item.sourceUrl) {
         if (initialText.length < 750 && item.sourceUrl.startsWith("https://") && !item.sourceUrl.contains("arxiv.org/abs/")) {
             isFetchingFullArticle = true
@@ -151,16 +147,6 @@ fun V2BriefingDossierSheet(
     }
     var noteText by remember(item.id, existingNote?.noteText) {
         mutableStateOf(existingNote?.noteText.orEmpty())
-    }
-    var linkedIds by remember(item.id, existingNote?.linkedItemIdsCsv) {
-        mutableStateOf(
-            existingNote?.linkedItemIdsCsv
-                ?.split(",")
-                ?.map { it.trim() }
-                ?.filter { it.isNotBlank() }
-                ?.toSet()
-                ?: emptySet()
-        )
     }
     var noteSavedFeedback by remember(item.id) { mutableStateOf(false) }
 
@@ -268,60 +254,6 @@ fun V2BriefingDossierSheet(
                     ),
                     color = p.inkPrimary
                 )
-
-                // Clean human epistemic note for Scientific Papers (Peer-Reviewed vs Preprint)
-                item.scientificDossier?.let { sci ->
-                    val accent = if (sci.isPeerReviewed) p.accentLive else p.accentOchre
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(accent.copy(alpha = 0.08f), RoundedCornerShape(4.dp))
-                            .border(0.75.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = if (sci.isPeerReviewed) {
-                                if (isId) "Jurnal Peer-Reviewed · ${sci.institutionLab}" else "Peer-Reviewed Journal · ${sci.institutionLab}"
-                            } else {
-                                if (isId) "Riset Awal (Preprint) · Belum melalui tinjauan sejawat" else "Preprint Manuscript · Not yet peer-reviewed"
-                            },
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = accent
-                        )
-                        if (sci.authors.isNotBlank()) {
-                            Text(
-                                text = sci.authors,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = p.inkSecondary
-                            )
-                        }
-                    }
-                }
-
-                // Clean human epistemic note for Technology Company Disclosures
-                item.companyProjectDossier?.let { proj ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(p.accentNavy.copy(alpha = 0.07f), RoundedCornerShape(4.dp))
-                            .border(0.75.dp, p.accentNavy.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = "${proj.companyName}  ·  ${proj.stage.label(language)}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = p.accentNavy
-                        )
-                        Text(
-                            text = if (isId) "Rilis resmi perusahaan — bedakan klaim internal dari validasi independen."
-                            else "Official company release — distinguish corporate claims from independent verification.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.inkSecondary
-                        )
-                    }
-                }
 
                 if (!item.imageUrl.isNullOrBlank() && !imageFailed) {
                     AsyncImage(
@@ -436,39 +368,6 @@ fun V2BriefingDossierSheet(
                             minLines = 2,
                             modifier = Modifier.fillMaxWidth()
                         )
-
-                        if (relatedItems.isNotEmpty()) {
-                            Text(
-                                text = if (isId) "Tautkan dengan kiriman terkait:" else "Link with related stories:",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = p.inkSecondary
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                relatedItems.take(4).forEach { rel ->
-                                    val selected = linkedIds.contains(rel.id)
-                                    Text(
-                                        text = rel.headline(language).take(30) + "…",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (selected) p.paper else p.inkPrimary,
-                                        modifier = Modifier
-                                            .background(
-                                                if (selected) p.accentWorld else p.paper,
-                                                RoundedCornerShape(14.dp)
-                                            )
-                                            .border(0.75.dp, p.rule, RoundedCornerShape(14.dp))
-                                            .clickable {
-                                                linkedIds = if (selected) linkedIds - rel.id else linkedIds + rel.id
-                                                noteSavedFeedback = false
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
-                        }
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -485,8 +384,8 @@ fun V2BriefingDossierSheet(
                             }
                             Button(
                                 onClick = {
-                                    onSaveNote(noteText, linkedIds.toList())
-                                    if (!isSaved && (noteText.isNotBlank() || linkedIds.isNotEmpty())) onToggleSave()
+                                    onSaveNote(noteText, emptyList())
+                                    if (!isSaved && noteText.isNotBlank()) onToggleSave()
                                     noteSavedFeedback = true
                                 },
                                 colors = ButtonDefaults.buttonColors(

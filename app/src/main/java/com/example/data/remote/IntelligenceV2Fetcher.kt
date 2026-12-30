@@ -188,61 +188,6 @@ object IntelligenceV2Fetcher {
                     )
                 }.getOrDefault(emptyList())
             }
-            val bisJob = async {
-                runCatching {
-                    fetchGenericRssCandidates(
-                        url = "https://www.bis.org/doclist/bis_fsi_publs.rss",
-                        sourceName = "Bank for International Settlements",
-                        categoryHint = "F",
-                        defaultSection = BriefingSection.ECONOMY_CAPITAL,
-                        todayIso = todayIso,
-                        contentLang = "en",
-                        limit = 3
-                    )
-                }.getOrDefault(emptyList())
-            }
-            val boeJob = async {
-                runCatching {
-                    fetchGenericRssCandidates(
-                        url = "https://www.bankofengland.co.uk/rss/news",
-                        sourceName = "Bank of England",
-                        categoryHint = "F",
-                        defaultSection = BriefingSection.ECONOMY_CAPITAL,
-                        todayIso = todayIso,
-                        contentLang = "en",
-                        limit = 3
-                    )
-                }.getOrDefault(emptyList())
-            }
-            val chinaStateCouncilJob = async {
-                runCatching {
-                    fetchGenericRssCandidates(
-                        url = "https://english.www.gov.cn/rss/policies.xml",
-                        sourceName = "State Council of China",
-                        categoryHint = "E",
-                        defaultSection = BriefingSection.LEGISLATIVE_WATCH,
-                        todayIso = todayIso,
-                        contentLang = "en",
-                        limit = 4
-                    )
-                }.getOrDefault(emptyList())
-            }
-            val natureJob = async {
-                runCatching { fetchNatureScienceCandidates(todayIso) }.getOrDefault(emptyList())
-            }
-            val nasaJob = async {
-                runCatching {
-                    fetchGenericRssCandidates(
-                        url = "https://www.nasa.gov/news-release/feed/",
-                        sourceName = "NASA",
-                        categoryHint = "H",
-                        defaultSection = BriefingSection.SCIENCE_TODAY,
-                        todayIso = todayIso,
-                        contentLang = "en",
-                        limit = 4
-                    )
-                }.getOrDefault(emptyList())
-            }
             val arxivJob = async { runCatching { fetchArxivCandidates(todayIso) }.getOrDefault(emptyList()) }
             val openAlexEnJob = async {
                 runCatching {
@@ -291,85 +236,13 @@ object IntelligenceV2Fetcher {
                 fedRegJob.await() +
                 congressJob.await() +
                 fedReserveJob.await() +
-                bisJob.await() +
-                boeJob.await() +
-                chinaStateCouncilJob.await() +
-                natureJob.await() +
-                nasaJob.await() +
                 wtoJob.await() +
                 convGlobalJob.await() +
                 gvGlobalJob.await() +
                 wikinewsEnJob.await()
         }
 
-        buildCuratedEdition(rawCandidates, todayIso, maxItems = 96)
-    }
-
-    private fun fetchNatureScienceCandidates(todayIso: String): List<V2BriefingItem> {
-        val xml = fetchHttpsText("https://www.nature.com/nature.rss")
-        val doc = Jsoup.parse(xml, "", Parser.xmlParser())
-        return doc.select("item").take(4).mapNotNull { item ->
-            val title = sanitizeClean(item.selectFirst("title")?.text().orEmpty())
-            val link = item.selectFirst("link")?.text()?.trim().orEmpty()
-            val rawDesc = item.selectFirst("description")?.text().orEmpty()
-            val prose = extractCleanParagraphProse(rawDesc)
-            val pub = parseDateToIso(item.selectFirst("dc|date, pubDate")?.text().orEmpty(), todayIso)
-            val img = extractImageFromEntry(item, rawDesc)
-            if (title.isBlank() || !link.startsWith("https://")) return@mapNotNull null
-
-            val (q, matchScore) = PermanentQuestions150Catalog.matchBestQuestion("$title $prose", "H")
-            val cat = PermanentQuestions150Catalog.categoryByCode(q.categoryCode)
-            V2BriefingItem(
-                id = "v2_nature_${link.hashCode()}",
-                questionCode = q.code,
-                categoryCode = q.categoryCode,
-                categoryId = cat.labelId,
-                categoryEn = cat.labelEn,
-                questionId = q.questionId,
-                questionEn = q.questionEn,
-                section = BriefingSection.SCIENCE_TODAY,
-                tier = EditorialTier.WORTH_UNDERSTANDING,
-                verificationStatus = VerificationStatus.CONFIRMED,
-                changeType = "NEW_EVIDENCE",
-                headlineId = title,
-                headlineEn = title,
-                whatHappenedId = prose.ifBlank { title },
-                whatHappenedEn = prose.ifBlank { title },
-                whatChangedId = "Nature",
-                whatChangedEn = "Nature",
-                whyItMattersId = "",
-                whyItMattersEn = "",
-                mechanismId = "",
-                mechanismEn = "",
-                actors = listOf("Nature"),
-                sourceName = "Nature",
-                sourceUrl = link,
-                eventDate = pub,
-                publishedDate = pub,
-                statusLabelId = "Jurnal Ilmiah",
-                statusLabelEn = "Peer-Reviewed",
-                relevanceScore = (85 + (matchScore * 2).toInt()).coerceAtMost(96),
-                contentLang = "en",
-                imageUrl = img,
-                scientificDossier = ScientificDossier(
-                    authors = "Nature Journal",
-                    institutionLab = "Nature",
-                    publishedDate = pub,
-                    methodologyId = "Artikel ilmiah peer-reviewed yang diterbitkan di Nature.",
-                    methodologyEn = "Peer-reviewed scientific publication in Nature.",
-                    evidenceId = prose.take(500),
-                    evidenceEn = prose.take(500),
-                    isPeerReviewed = true,
-                    isReplicated = false,
-                    verificationTier = "PEER_REVIEWED",
-                    limitationsId = "Rujuk makalah lengkap untuk detail metode dan batasan studi.",
-                    limitationsEn = "See full paper for methodological scope and limitations.",
-                    implicationsId = "Publikasi sains terverifikasi.",
-                    implicationsEn = "Verified scientific publication.",
-                    paperUrl = link
-                )
-            )
-        }
+        buildCuratedEdition(rawCandidates, todayIso, maxItems = 80)
     }
 
     /**

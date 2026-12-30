@@ -41,8 +41,8 @@ jobs:
           if [ -f app/build/outputs/apk/debug/Raily.apk ] && [ ! -f app/build/outputs/apk/debug/raily.apk ]; then
             cp app/build/outputs/apk/debug/Raily.apk app/build/outputs/apk/debug/raily.apk
           fi
-          cp app/build/outputs/apk/debug/raily.apk app/build/outputs/apk/debug/raily-v2.1.0.apk
-          ls -lh app/build/outputs/apk/debug/raily.apk app/build/outputs/apk/debug/raily-v2.1.0.apk
+          cp app/build/outputs/apk/debug/raily.apk app/build/outputs/apk/debug/raily-v2.0.0.apk
+          ls -lh app/build/outputs/apk/debug/raily.apk app/build/outputs/apk/debug/raily-v2.0.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -70,4 +70,4 @@ jobs:
             - **Visual Editorial & Latar Gelombang Geometri Dua Warna**: Foto artikel `4:3` dengan *fallback* otomatis ke poster tipografi editorial di atas latar gelombang lingkaran geometri (*Morning Newsprint* & *Evening Charcoal*).
           files: |
             app/build/outputs/apk/debug/raily.apk
-            app/build/outputs/apk/debug/raily-v2.1.0.apk
+            app/build/outputs/apk/debug/raily-v2.0.0.apk
