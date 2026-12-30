@@ -19,23 +19,28 @@
   <a href="https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.0.0.apk">
     <img src="https://img.shields.io/badge/Download%20APK-Raily%20v2.0.0%20(Latest)-C82E29?style=for-the-badge&logo=android&logoColor=white" alt="Download Raily v2.0.0 APK" />
   </a>
+  &nbsp;
+  <a href="https://github.com/Rubeniacs/Raily/releases/download/v1.0.0-demo/raily-v1.0.0-demo.apk">
+    <img src="https://img.shields.io/badge/Download%20Demo-Raily%20v1.0.0%20Demo-1F4E8C?style=for-the-badge&logo=android&logoColor=white" alt="Download Raily v1.0.0 Demo APK" />
+  </a>
 </p>
 
-[Halaman Releases](https://github.com/Rubeniacs/Raily/releases/tag/latest) · [Dokumentasi](./docs/README.md) · [Front-End](./docs/01-frontend-android.md) · [Back-End](./docs/02-backend-api-pipeline.md) · [Tech Stack](./docs/03-tech-stack-dan-opensource.md) · [Handover Developer](./docs/04-tanggung-jawab-developer-berikutnya.md) · [Laporan QA & Produksi](./docs/05-qa-dan-kesiapan-produksi.md)
+[Semua Releases](https://github.com/Rubeniacs/Raily/releases) · [Dokumentasi](./docs/README.md) · [Front-End](./docs/01-frontend-android.md) · [Back-End](./docs/02-backend-api-pipeline.md) · [Tech Stack](./docs/03-tech-stack-dan-opensource.md) · [Handover Developer](./docs/04-tanggung-jawab-developer-berikutnya.md) · [Laporan QA & Produksi](./docs/05-qa-dan-kesiapan-produksi.md)
 
 </div>
 
 ---
 
-## Unduh Aplikasi Raily (Versi Terbaru `v2.0.0`)
+## Unduh Aplikasi Raily (Versi Terbaru & Versi Demo)
 
-Aplikasi Android terbaru dibangun otomatis oleh GitHub Actions setiap kali branch `main` diperbarui:
+Aplikasi Android dibangun otomatis oleh GitHub Actions dan tersedia dalam dua pilihan di halaman unduhan:
 
 | Versi | File APK | Tautan Unduh Langsung | Keterangan |
 | :--- | :--- | :--- | :--- |
-| **`v2.0.0` (Terbaru)** | `raily-v2.0.0.apk` | **[Unduh `raily-v2.0.0.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.0.0.apk)** | Direkomendasikan (bebas cache file lama di browser HP) |
-| **Latest Alias** | `raily.apk` | **[Unduh `raily.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily.apk)** | Tautan permanen ke build terbaru |
-| **Semua Rilis** | Releases | **[Buka Halaman GitHub Releases](https://github.com/Rubeniacs/Raily/releases/tag/latest)** | Lihat catatan rilis & daftar aset lengkap |
+| **`v2.0.0` (Terbaru)** | `raily-v2.0.0.apk` | **[Unduh `raily-v2.0.0.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.0.0.apk)** | Versi terbaru — 1 halaman *scrolling feed*, `ID \| EN`, bebas teks teknis/lisensi |
+| **Latest Alias** | `raily.apk` | **[Unduh `raily.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily.apk)** | Tautan permanen ke build terbaru (`v2.0.0`) |
+| **`v1.0.0-demo` (Versi Demo)** | `raily-v1.0.0-demo.apk` | **[Unduh `raily-v1.0.0-demo.apk`](https://github.com/Rubeniacs/Raily/releases/download/v1.0.0-demo/raily-v1.0.0-demo.apk)** | Versi demo kemarin — *broadsheet* 3-tab (`Briefing · Jelajah · Pustaka`, `General & Personal`) |
+| **Semua Rilis** | Releases | **[Buka Halaman GitHub Releases](https://github.com/Rubeniacs/Raily/releases)** | Lihat seluruh rilis (`v2.0.0` & `v1.0.0-demo`) beserta catatan lengkap |
 
 ### Cara Instal di HP Android
 

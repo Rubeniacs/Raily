@@ -1,0 +1,63 @@
+name: Publish Raily v1.0.0 Demo APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-demo-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout v1.0.0 Demo commit (Broadsheet 3-Tab)
+        uses: actions/checkout@v4
+        with:
+          ref: d67e1ce
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build v1.0.0 Demo Debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Normalize Demo APK filename
+        run: |
+          if [ -f app/build/outputs/apk/debug/raily.apk ]; then
+            cp app/build/outputs/apk/debug/raily.apk app/build/outputs/apk/debug/raily-v1.0.0-demo.apk
+          elif [ -f app/build/outputs/apk/debug/Raily.apk ]; then
+            cp app/build/outputs/apk/debug/Raily.apk app/build/outputs/apk/debug/raily-v1.0.0-demo.apk
+          else
+            cp app/build/outputs/apk/debug/*.apk app/build/outputs/apk/debug/raily-v1.0.0-demo.apk
+          fi
+          ls -lh app/build/outputs/apk/debug/raily-v1.0.0-demo.apk
+
+      - name: Publish v1.0.0-demo Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-demo
+          target_commitish: d67e1ce
+          name: "Raily v1.0.0 — Versi Demo (Broadsheet 3-Tab)"
+          prerelease: true
+          make_latest: false
+          body: |
+            ## Unduh Raily v1.0.0 — Versi Demo
+
+            Ini adalah rilis **Versi Demo (`v1.0.0`)** dengan tata letak *broadsheet* 3-tab (`Briefing · Jelajah · Pustaka`), pemisahan `General` & `Personal`, grafik Vico, direktori 50 Negara Bagian AS, dan arsip buku/sejarah.
+
+            > Untuk versi terbaru dengan tampilan 1 halaman *scrolling feed* yang lebih ringkas, gunakan **[Raily v2.0.0 (Latest)](https://github.com/Rubeniacs/Raily/releases/tag/latest)**.
+          files: |
+            app/build/outputs/apk/debug/raily-v1.0.0-demo.apk
