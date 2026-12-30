@@ -113,7 +113,7 @@ object IntelligenceV2Fetcher {
                 runCatching {
                     fetchGenericRssCandidates(
                         url = "https://id.globalvoices.org/feed/",
-                        sourceName = "Global Voices Indonesia",
+                        sourceName = "Laporan Internasional",
                         categoryHint = "C",
                         defaultSection = BriefingSection.WORLD_TODAY,
                         todayIso = todayIso,
@@ -126,7 +126,7 @@ object IntelligenceV2Fetcher {
                 runCatching {
                     fetchGenericRssCandidates(
                         url = "https://id.wikinews.org/w/index.php?title=Istimewa:Umpan_berita&feed=rss&categories=Diterbitkan&namespace=0&count=12&ordermethod=categoryadd",
-                        sourceName = "Wikinews Indonesia",
+                        sourceName = "Warta Nusantara",
                         categoryHint = "C",
                         defaultSection = BriefingSection.WORLD_TODAY,
                         todayIso = todayIso,
@@ -203,7 +203,7 @@ object IntelligenceV2Fetcher {
                 runCatching {
                     fetchGenericRssCandidates(
                         url = "https://globalvoices.org/feed/",
-                        sourceName = "Global Voices",
+                        sourceName = "World Dispatch",
                         categoryHint = "F",
                         defaultSection = BriefingSection.GLOBAL_DEV,
                         todayIso = todayIso,
@@ -216,7 +216,7 @@ object IntelligenceV2Fetcher {
                 runCatching {
                     fetchGenericRssCandidates(
                         url = "https://en.wikinews.org/w/index.php?title=Special:NewsFeed&feed=rss&categories=Published&namespace=0&count=8&ordermethod=categoryadd",
-                        sourceName = "Wikinews",
+                        sourceName = "International Wire",
                         categoryHint = "F",
                         defaultSection = BriefingSection.GLOBAL_DEV,
                         todayIso = todayIso,
@@ -330,11 +330,22 @@ object IntelligenceV2Fetcher {
         val paras = doc.select("p")
             .map { sanitizeClean(it.text()) }
             .filter { p ->
+                val low = p.lowercase()
                 p.length >= 35 &&
                     !p.startsWith("Baca juga", ignoreCase = true) &&
                     !p.startsWith("Read more", ignoreCase = true) &&
                     !p.startsWith("Artikel ini", ignoreCase = true) &&
-                    !p.contains("theconversation.com/republishing", ignoreCase = true)
+                    !low.contains("theconversation.com/republishing") &&
+                    !low.contains("creative commons") &&
+                    !low.contains("cc by") &&
+                    !low.contains("cc-by") &&
+                    !low.contains("cc.by") &&
+                    !low.contains("open-source") &&
+                    !low.contains("open source") &&
+                    !low.contains("diterbitkan kembali") &&
+                    !low.contains("republished from") &&
+                    !low.contains("licensed under") &&
+                    !low.contains("dilisensikan di bawah")
             }
         if (paras.isEmpty()) {
             return sanitizeClean(doc.text()).take(maxChars)
@@ -488,8 +499,8 @@ object IntelligenceV2Fetcher {
                 whyItMattersEn = "Early research manuscript (preprint) by $authors. Not yet peer-reviewed.",
                 mechanismId = "",
                 mechanismEn = "",
-                actors = listOf(authors, "arXiv"),
-                sourceName = "arXiv Research",
+                actors = listOf(authors),
+                sourceName = authors,
                 sourceUrl = url,
                 eventDate = pub,
                 publishedDate = pub,
@@ -499,7 +510,7 @@ object IntelligenceV2Fetcher {
                 contentLang = "en",
                 scientificDossier = ScientificDossier(
                     authors = authors,
-                    institutionLab = "arXiv",
+                    institutionLab = "Research Preprint",
                     publishedDate = pub,
                     methodologyId = "Original scientific manuscript.",
                     methodologyEn = "Original scientific manuscript.",
@@ -890,8 +901,9 @@ object IntelligenceV2Fetcher {
             .replace(Regex("\\[/?[a-zA-Z0-9_-]+(?:\\s+[^\\]]*)?\\]"), " ")
             .replace(Regex("\\{\\{[^}]*\\}\\}"), " ")
             .replace("`", "")
-            .replace(Regex("(?i)CC[- ]?BY(?:[- ]?(?:SA|NC|ND))?(?:\\s*\\d\\.\\d)?"), "")
-            .replace(Regex("(?i)Creative\\s+Commons(?:\\s+Attribution)?[^.,;\\n]*"), "")
+            .replace(Regex("(?i)\\(?\\bCC[\\s.\\-_]*BY(?:[\\s.\\-_]*(?:SA|NC|ND))*[\\s.\\-_]*[0-9.oO]*\\)?"), " ")
+            .replace(Regex("(?i)\\(?Creative\\s+Commons[^).;\\n]*\\)?"), " ")
+            .replace(Regex("(?i)\\b(?:dilisensikan di bawah|licensed under|republished from|diterbitkan kembali dari)[^.\\n]*"), " ")
             .replace(Regex("(?i)The post .* appeared first on .*"), "")
             .replace(Regex("(?i)Artikel .* pertama kali terbit di .*"), "")
             .replace(Regex("\\s+"), " ")

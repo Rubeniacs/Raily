@@ -124,19 +124,8 @@ fun BriefingScreen(
     var showSavedDrawer by remember { mutableStateOf(false) }
     val expandedCaptions = remember { mutableStateMapOf<String, Boolean>() }
 
-    // Combine primary curated items + secondary live open articles without duplicate URLs
-    val allCombinedItems = remember(
-        state.v2Edition.items,
-        state.openSource.liveGeneralArticles,
-        state.openSource.livePersonalArticles
-    ) {
-        val baseV2 = state.v2Edition.items
-        val existingUrls = baseV2.map { it.sourceUrl.lowercase() }.toHashSet()
-        val extraConverted = (state.openSource.liveGeneralArticles + state.openSource.livePersonalArticles)
-            .filter { !it.sourceUrl.isNullOrBlank() && it.sourceUrl.lowercase() !in existingUrls }
-            .map { art -> art.toFeedItem() }
-        baseV2 + extraConverted
-    }
+    // Use strictly the sanitized V2 stream — never merge legacy cached objects
+    val allCombinedItems = state.v2Edition.items
 
     // Native language stream: ID shows Bahasa Indonesia posts; EN shows English posts
     val languageMatchedItems = remember(allCombinedItems, lang) {
@@ -905,44 +894,4 @@ private fun publisherInitials(name: String): String {
         words.size == 1 -> words[0].take(2).uppercase()
         else -> "${words[0].first()}${words[1].first()}".uppercase()
     }
-}
-
-private fun EditorialArticle.toFeedItem(): V2BriefingItem {
-    val url = sourceUrl ?: "https://github.com/Rubeniacs/Raily"
-    val fullBody = bodyMarkdownId.takeIf { it.length > leadSummaryId.length } ?: leadSummaryId.ifBlank { subheadlineId }
-    val fullBodyEn = bodyMarkdownEn.takeIf { it.length > leadSummaryEn.length } ?: leadSummaryEn.ifBlank { subheadlineEn }
-    return V2BriefingItem(
-        id = id,
-        questionCode = "Q001",
-        categoryCode = if (languageTag == "id") "C" else "F",
-        categoryId = pillarId,
-        categoryEn = pillarEn,
-        questionId = "",
-        questionEn = "",
-        section = com.example.domain.BriefingSection.WORLD_TODAY,
-        tier = com.example.domain.EditorialTier.WORTH_UNDERSTANDING,
-        verificationStatus = com.example.domain.VerificationStatus.CONFIRMED,
-        changeType = "NEW_DEVELOPMENT",
-        headlineId = headlineId,
-        headlineEn = headlineEn,
-        whatHappenedId = fullBody,
-        whatHappenedEn = fullBodyEn,
-        whatChangedId = institutionBadge,
-        whatChangedEn = institutionBadge,
-        whyItMattersId = "",
-        whyItMattersEn = "",
-        mechanismId = "",
-        mechanismEn = "",
-        actors = listOf(institutionBadge),
-        sourceName = institutionBadge,
-        sourceUrl = url,
-        eventDate = publishedAtDisplay ?: "",
-        publishedDate = publishedAtDisplay ?: "",
-        statusLabelId = "",
-        statusLabelEn = "",
-        relevanceScore = 75,
-        cadence = cadence,
-        contentLang = languageTag,
-        imageUrl = imageUrl
-    )
 }

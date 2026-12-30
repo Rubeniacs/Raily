@@ -398,7 +398,7 @@ fun PersonalScreen(
                 trailing = {
                     DataOriginInline(
                         isLive = state.openSource.wikiEvents.isNotEmpty(),
-                        sourceLabel = if (state.openSource.wikiEvents.isNotEmpty()) "WIKIMEDIA + ARSIP" else "ARSIP"
+                        sourceLabel = "ARSIP"
                     )
                 }
             )

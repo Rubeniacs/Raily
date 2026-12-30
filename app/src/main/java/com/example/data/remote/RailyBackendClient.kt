@@ -93,7 +93,7 @@ object RailyBackendClient {
             val url = d.optString("url", "").trim()
             val title = d.optString("canonical_title", "").trim()
             if (!url.startsWith("https://") || title.isBlank()) continue
-            val inst = d.optString("institution_name", "Open Source")
+            val inst = d.optString("institution_name", "Raily")
             val excerpt = d.optString("excerpt", title).ifBlank { title }
             val isPersonal = srcId.startsWith("personal_")
             val env = if (isPersonal) BriefingEnvironment.PERSONAL else BriefingEnvironment.GENERAL
@@ -132,8 +132,8 @@ object RailyBackendClient {
                         publisher = inst,
                         url = url,
                         category = SourceCategory.OFFICIAL_INSTITUTION,
-                        perspectiveId = "Dokumen sumber primer dari backend Raily ($inst).",
-                        perspectiveEn = "Primary source document via Raily backend ($inst)."
+                        perspectiveId = "Sumber asli ($inst).",
+                        perspectiveEn = "Original source ($inst)."
                     )
                 ),
                 sourceUrl = url,

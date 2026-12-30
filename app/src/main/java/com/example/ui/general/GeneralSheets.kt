@@ -148,7 +148,7 @@ fun QuestionDetailSheet(
                     )
                     DataOriginInline(
                         isLive = isLive,
-                        sourceLabel = if (isLive) (if (isId) "DATA TERBUKA LANGSUNG" else "LIVE OPEN-SOURCE WIRE")
+                        sourceLabel = if (isLive) (if (isId) "PEMBARUAN LANGSUNG" else "LIVE UPDATE")
                         else (if (isId) "ANALISIS & DATA TERVERIFIKASI" else "VERIFIED BRIEFING")
                     )
                 }

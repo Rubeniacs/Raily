@@ -88,75 +88,15 @@ class MeridianRepository(private val dao: MeridianDao) {
     val editionHistory: Flow<List<EditionHistoryEntity>> = dao.observeEditionHistory()
 
     suspend fun loadCachedOpenSourceData() {
-        var bundle = _openSourceBundle.value
+        // Permanently delete any legacy cached articles/pages from earlier versions
+        runCatching { dao.purgeLegacyCacheExcept("RAILY_FEED_CLEAN_V5") }
+
+        val bundle = _openSourceBundle.value
         val states = bundle.feedStates.toMutableMap()
 
-        dao.getApiCache("V2_INTELLIGENCE_FEED_V3")?.let { cached ->
+        dao.getApiCache("RAILY_FEED_CLEAN_V5")?.let { cached ->
             runCatching { IntelligenceV2Fetcher.deserializeEdition(cached.rawJson) }
                 .onSuccess { restored -> _v2Edition.value = restored }
-        }
-
-        dao.getApiCache("LIVE_EDITORIAL_V2")?.let { cached ->
-            runCatching { LiveEditorialFetcher.parseLiveEditorialBundle(cached.rawJson) }
-                .onSuccess { live ->
-                    bundle = bundle.copy(
-                        liveGeneralArticles = live.general,
-                        livePersonalArticles = live.personal,
-                        liveEditionFetchedAtMillis = cached.fetchedAtMillis
-                    )
-                    states[FeedSourceId.LIVE_EDITORIAL] = FeedState(
-                        FeedSourceId.LIVE_EDITORIAL, FeedStatus.CACHED, cached.fetchedAtMillis
-                    )
-                }
-        }
-        dao.getApiCache(FeedSourceId.GDELT_NEWS.name)?.let { cached ->
-            runCatching {
-                val enArticles = OpenSourceApiClient.parseGdeltDocBundle(cached.rawJson)
-                val idArticles = OpenSourceApiClient.parseGdeltIndonesianBundle(cached.rawJson)
-                enArticles to idArticles
-            }
-                .onSuccess { (enArticles, idArticles) ->
-                    bundle = bundle.copy(gdeltArticles = enArticles, gdeltArticlesId = idArticles)
-                    states[FeedSourceId.GDELT_NEWS] = FeedState(
-                        FeedSourceId.GDELT_NEWS, FeedStatus.CACHED, cached.fetchedAtMillis
-                    )
-                }
-        }
-        dao.getApiCache(FeedSourceId.FRANKFURTER_FX.name)?.let { cached ->
-            runCatching { OpenSourceApiClient.parseFrankfurterBundle(cached.rawJson) }
-                .onSuccess { fx ->
-                    bundle = bundle.copy(fx = fx)
-                    states[FeedSourceId.FRANKFURTER_FX] = FeedState(
-                        FeedSourceId.FRANKFURTER_FX, FeedStatus.CACHED, cached.fetchedAtMillis
-                    )
-                }
-        }
-        dao.getApiCache(FeedSourceId.WORLD_BANK.name)?.let { cached ->
-            runCatching { OpenSourceApiClient.parseWorldBankBundle(cached.rawJson) }
-                .onSuccess { (series, peers) ->
-                    bundle = bundle.copy(worldBankSeries = series, worldBankPeerLabels = peers)
-                    states[FeedSourceId.WORLD_BANK] = FeedState(
-                        FeedSourceId.WORLD_BANK, FeedStatus.CACHED, cached.fetchedAtMillis
-                    )
-                }
-        }
-        dao.getApiCache(FeedSourceId.USGS_QUAKES.name)?.let { cached ->
-            runCatching { OpenSourceApiClient.parseUsgsBundle(cached.rawJson) }
-                .onSuccess { quakes ->
-                    bundle = bundle.copy(earthquakes = quakes)
-                    states[FeedSourceId.USGS_QUAKES] = FeedState(
-                        FeedSourceId.USGS_QUAKES, FeedStatus.CACHED, cached.fetchedAtMillis
-                    )
-                }
-        }
-        dao.getApiCache(FeedSourceId.WIKIMEDIA.name)?.let { cached ->
-            runCatching { OpenSourceApiClient.parseWikimediaToday(cached.rawJson) }
-                .onSuccess { (label, events) ->
-                    bundle = bundle.copy(wikiDateLabel = label, wikiEvents = events)
-                    states[FeedSourceId.WIKIMEDIA] = FeedState(
-                        FeedSourceId.WIKIMEDIA, FeedStatus.CACHED, cached.fetchedAtMillis
-                    )
-                }
         }
 
         _openSourceBundle.value = bundle.copy(feedStates = states)
@@ -201,7 +141,7 @@ class MeridianRepository(private val dao: MeridianDao) {
                     _v2Edition.value = edition
                     dao.upsertApiCache(
                         ApiCacheEntity(
-                            sourceKey = "V2_INTELLIGENCE_FEED_V3",
+                            sourceKey = "RAILY_FEED_CLEAN_V5",
                             rawJson = IntelligenceV2Fetcher.serializeEdition(edition),
                             fetchedAtMillis = now
                         )

@@ -121,6 +121,9 @@ interface MeridianDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertApiCache(entity: ApiCacheEntity)
 
+    @Query("DELETE FROM api_cache WHERE sourceKey != :keepKey")
+    suspend fun purgeLegacyCacheExcept(keepKey: String)
+
     @Query("SELECT * FROM user_prefs")
     fun observeUserPrefs(): Flow<List<UserPrefEntity>>
 

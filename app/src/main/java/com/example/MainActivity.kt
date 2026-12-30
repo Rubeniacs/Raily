@@ -21,7 +21,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.MeridianViewModel
 import com.example.ui.components.NewsprintBackdrop
-import com.example.ui.components.OpenSourceFeedsSheet
 import com.example.ui.editorial.BriefingScreen
 import com.example.ui.editorial.EditorialArticleReaderSheet
 import com.example.ui.editorial.V2BriefingDossierSheet
@@ -171,16 +170,6 @@ fun MeridianApp(
             interests = state.interests,
             onToggleInterest = viewModel::toggleInterest,
             onDismiss = { viewModel.setShowProfileSheet(false) }
-        )
-    }
-
-    if (state.showSourcesSheet) {
-        OpenSourceFeedsSheet(
-            language = state.language,
-            feedStates = state.openSource.feedStates,
-            isRefreshing = state.isRefreshingFeeds,
-            onRefreshAll = viewModel::refreshFeeds,
-            onDismiss = { viewModel.setShowSourcesSheet(false) }
         )
     }
 }

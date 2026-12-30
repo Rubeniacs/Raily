@@ -830,9 +830,10 @@ object LiveEditorialFetcher {
         // Strip MediaWiki template/category markup ({{...}}, [[File:...]])
         text = text.replace(Regex("\\{\\{.*?\\}\\}", RegexOption.DOT_MATCHES_ALL), " ")
         text = text.replace(Regex("\\[\\[(?:File|Image|Category):[^\\]]+\\]\\]", RegexOption.IGNORE_CASE), " ")
-        // Strip license boilerplate & CC-BY badges from article text/titles
-        text = text.replace(Regex("\\(?\\bCC[.\\-\\s]?BY(?:[.\\-\\s]?(?:SA|NC|ND))*\\s*[0-9.]*\\)?", RegexOption.IGNORE_CASE), " ")
-        text = text.replace(Regex("\\(?Creative Commons[^)]*\\)?", RegexOption.IGNORE_CASE), " ")
+        // Strip license boilerplate & CC-BY / CC.BY / 3.0 / 4.0 badges & open-source technical mentions
+        text = text.replace(Regex("\\(?\\bCC[.\\-_\\s]*BY(?:[.\\-_\\s]*(?:SA|NC|ND))*[.\\-_\\s]*[0-9.oO]*\\)?", RegexOption.IGNORE_CASE), " ")
+        text = text.replace(Regex("\\(?Creative\\s+Commons[^).;\\n]*\\)?", RegexOption.IGNORE_CASE), " ")
+        text = text.replace(Regex("(?i)\\b(?:dilisensikan di bawah|licensed under|republished from|diterbitkan kembali dari)[^.\\n]*"), " ")
         // Strip inline markdown code backticks
         text = text.replace("`", "")
         text = text.replace(Regex("\\s+"), " ").trim()

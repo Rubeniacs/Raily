@@ -50,13 +50,16 @@ class IntelligenceV2Test {
 
     @Test
     fun sanitizerStripsHtmlShortcodesAndCcByArtifacts() {
-        val dirty = "<p>[caption id='x']Policy update[/caption] {{cite}} `code` CC-BY 3.0 Creative Commons Attribution.</p>"
+        val dirty = "<p>[caption id='x']Policy update[/caption] {{cite}} `code` CC-BY 3.0 cc by 3.o CC.BY-ND 4.0 Creative Commons Attribution.</p>"
         val clean = IntelligenceV2Fetcher.sanitizeClean(dirty)
         assertFalse(clean.contains("<p>"))
         assertFalse(clean.contains("[caption"))
         assertFalse(clean.contains("{{cite}}"))
         assertFalse(clean.contains("`"))
         assertFalse(clean.lowercase().contains("cc-by"))
+        assertFalse(clean.lowercase().contains("cc by"))
+        assertFalse(clean.lowercase().contains("cc.by"))
+        assertFalse(clean.lowercase().contains("3.o"))
         assertFalse(clean.lowercase().contains("creative commons"))
         assertTrue(clean.contains("Policy update"))
     }

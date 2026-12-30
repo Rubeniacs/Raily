@@ -290,8 +290,8 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
                     val jpyVal = fx.peerRatesPerUsd["JPY"]?.let { String.format(Locale.US, "JPY %.2f", it) } ?: ""
                     q.copy(
                         status = ObservationStatus.OFFICIAL,
-                        indonesiaSource = "Frankfurter API (ECB daily reference rates)",
-                        internationalSource = "Frankfurter API (ECB EUR, JPY, CNY vs USD)",
+                        indonesiaSource = "Bank Sentral Eropa (ECB)",
+                        internationalSource = "European Central Bank (ECB)",
                         sampleHeadlineIdn = "USD/IDR ${String.format(Locale.US, "%,.0f", fx.usdToIdr)} ($moveStr latest · $wkStr) as of ${fx.date}.",
                         sampleHeadlineIntl = listOf(eurVal, jpyVal).filter { it.isNotBlank() }.joinToString(" · "),
                         verifiedSeries = ObservationSeries(
@@ -299,13 +299,13 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
                             unit = "IDR",
                             referencePeriod = "${fx.idr30DayPoints.first().label} – ${fx.idr30DayPoints.last().label}",
                             publicationDate = "ECB date ${fx.date}",
-                            source = "api.frankfurter.app (ECB)",
+                            source = "European Central Bank (ECB)",
                             status = ObservationStatus.OFFICIAL,
                             currentValueDisplay = String.format(Locale.US, "%,.0f", fx.usdToIdr),
                             previousValueDisplay = String.format(Locale.US, "%,.0f", prevPt.value),
                             baselineLabel = "14-session ECB daily reference range (1 USD = IDR)",
                             interpretation = "Higher USD/IDR means a weaker rupiah relative to the US dollar. Latest move: $moveStr. $wkStr".trim(),
-                            methodology = "Official European Central Bank reference cross-rate via open-source Frankfurter API (MIT).",
+                            methodology = "Official European Central Bank reference cross-rate.",
                             points = fx.idr30DayPoints
                         )
                     )
@@ -438,7 +438,7 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
                     baseline = "5-session prior ECB reference rate",
                     occurredAt = fx.date,
                     whyItMatters = "A sustained weaker rupiah lifts imported food, fuel, and corporate USD debt-service costs.",
-                    source = "Frankfurter API (ECB official rates)",
+                    source = "European Central Bank (ECB)",
                     confidencePct = 94,
                     severity = if (abs(wkPct) >= 2.0) AlertSeverity.HIGH else AlertSeverity.MODERATE
                 )

@@ -1078,7 +1078,7 @@ private fun GdeltBroadsheetWireSection(
                 )
             }
             Text(
-                text = "GDELT 2.0",
+                text = if (isId) "TERBARU" else "LATEST",
                 style = MaterialTheme.typography.labelSmall,
                 color = p.inkMuted
             )

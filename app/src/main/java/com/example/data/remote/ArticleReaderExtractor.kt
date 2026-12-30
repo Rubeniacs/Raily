@@ -92,9 +92,31 @@ object ArticleReaderExtractor {
             ?: "Teks lengkap belum dapat dimuat dari $domain. Ketuk Buka Asli di bawah untuk membaca langsung di halaman penerbit."
 
         val markdown = rawMarkdown
-            .replace(Regex("\\[/?[a-zA-Z0-9_-]+(?:\\s+[^\\]]*)?\\]"), " ")
-            .replace("`", "")
-            .replace(Regex("\\n{3,}"), "\n\n")
+            .split(Regex("\\n{2,}"))
+            .map { block ->
+                val trimmed = block.trim()
+                val prefix = when {
+                    trimmed.startsWith("### ") -> "### "
+                    trimmed.startsWith("## ") -> "## "
+                    trimmed.startsWith("> ") -> "> "
+                    else -> ""
+                }
+                val cleanBody = LiveEditorialFetcher.sanitizeEditorialText(trimmed.removePrefix(prefix))
+                if (cleanBody.isBlank()) "" else "$prefix$cleanBody"
+            }
+            .filter { block ->
+                val low = block.lowercase()
+                block.isNotBlank() &&
+                    !low.contains("creative commons") &&
+                    !low.contains("cc by") &&
+                    !low.contains("cc-by") &&
+                    !low.contains("cc.by") &&
+                    !low.contains("republished from") &&
+                    !low.contains("diterbitkan kembali dari") &&
+                    !low.contains("dilisensikan di bawah") &&
+                    !low.contains("licensed under")
+            }
+            .joinToString("\n\n")
             .trim()
 
         val wordCount = markdown.split(Regex("\\s+")).count { it.isNotBlank() }
