@@ -63,10 +63,10 @@ jobs:
 
             Unduh file **`raily-v2.2.0.apk`** (atau **`raily.apk`**) di bawah ini langsung dari browser HP Android Anda, lalu ketuk untuk menginstal (*jika pernah menginstal versi lama, uninstall dulu versi lama agar tidak bentrok signing APK*).
 
-            ### Sorotan Rilis v2.2.0 (Hybrid Broadsheet Editorial)
-            - **Tata Letak Broadsheet 3-Tab (`Briefing · Jelajah · Pustaka`)**: Menggabungkan kepala koran `The Raily` crimson serif (`General · Dunia` | `Personal · Jurnal`), *Hero Headline Spread* foto ber-*scrim* kontras tinggi dengan *Drop-Cap*, grid 2 kolom, indeks bernomor `01–12`, grafik kurs langsung `USD/IDR` (*Vico*), dan sorotan *Espresso Ink* di atas latar gelombang lingkaran geometri dua warna.
-            - **Tanggal & Headline Terkurasi Ketat**: Seluruh artikel diurutkan dari yang paling baru (*newest-first*), menolak berita usang (>90 hari) maupun artikel hiburan/fandom, dan menampilkan tanggal manusiawi yang utuh tanpa terpotong (`Hari ini · 30 Des 2026`, `28 Des 2026`) — tanpa `00:00 UTC` atau `2026-12-28` mentah.
-            - **Antarmuka 100% Bersih**: Tanpa bilah status `5/6 sumber aktif`, tanpa teks `CC-BY 3.0`, tanpa label teknis/lisensi/open-source, tanpa tulisan durasi baca, dan tanpa bentrok teks dengan *status bar* Android.
+            ### Sorotan Rilis v2.2.0
+            - **Masthead Klasik `The Raily` di Bagian Atas**: Kepala koran crimson serif `The Raily` (`ID | EN`, tanggal hari ini, tombol Tersimpan/Tema/Cari, `◆ EDISI PAGI · 06:00 WIB ◆` **tanpa teks durasi baca**), serta pemilih `General · Dunia` | `Personal · Jurnal` **tanpa bilah sumber open-source**.
+            - **Feed Vertikal Satu Halaman (Sama seperti `v2.0.0`)**: Bagian bawah tetap mempertahankan *scrolling feed* satu halaman yang bersih (tanpa bilah navigasi 3-tab), dengan kartu foto `4:3` / poster tipografi editorial, tombol **Baca**, **Catatan**, **Bagikan**, **Situs Asli**, dan **Simpan Markah**.
+            - **Tanggal & Kurasi Terkini**: Seluruh kiriman diurutkan dari yang paling baru (*newest-first*), menolak artikel usang (>90 hari) maupun hiburan/fandom, dengan tanggal manusiawi (`Hari ini · 30 Des 2026`) tanpa `CC-BY 3.0` atau teks teknis.
             - **Mode Baca Penuh Satu Ketukan**: Paragraf rata kiri-kanan (*justified*) dengan spasi indentasi awal paragraf, kontrol huruf `A−/A+`, **Bagikan (Share)**, **Simpan Markah**, dan **Catatan Pribadi**.
           files: |
             app/build/outputs/apk/debug/raily.apk

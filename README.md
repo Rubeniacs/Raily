@@ -2,9 +2,9 @@
 
 # R A I L Y
 
-### Hybrid Broadsheet World Intelligence & Intellectual Newspaper
+### Single-Page World Intelligence Feed with Editorial Masthead
 
-*Pengalaman koran broadsheet editorial untuk memahami kebijakan pemerintah, ekonomi global, terobosan sains, dan riset teknologi — dikurasi dari dokumen & sumber primer dunia, disajikan bersih dalam Bahasa Indonesia & Inggris tanpa teks teknis atau lisensi.*
+*Feed vertikal satu halaman bergaya editorial dengan kepala koran klasik `The Raily` — untuk memahami kebijakan pemerintah, ekonomi global, terobosan sains, dan riset teknologi dalam Bahasa Indonesia & Inggris tanpa teks teknis atau lisensi.*
 
 <p>
   <img src="https://img.shields.io/badge/Version-v2.2.0-C82E29?style=flat-square" alt="Version 2.2.0" />
@@ -37,7 +37,7 @@ Aplikasi Android dibangun otomatis oleh GitHub Actions dan tersedia dalam dua pi
 
 | Versi | File APK | Tautan Unduh Langsung | Keterangan |
 | :--- | :--- | :--- | :--- |
-| **`v2.2.0` (Terbaru)** | `raily-v2.2.0.apk` | **[Unduh `raily-v2.2.0.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.2.0.apk)** | Versi terbaru — *Hybrid Broadsheet* 3-tab (`General · Dunia` & `Personal · Jurnal`), tanggal & headline rapi, `ID \| EN`, bebas teks teknis/lisensi & durasi baca |
+| **`v2.2.0` (Terbaru)** | `raily-v2.2.0.apk` | **[Unduh `raily-v2.2.0.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily-v2.2.0.apk)** | Versi terbaru — Masthead atas `The Raily` (`General · Dunia` & `Personal · Jurnal`, tanpa durasi baca/bar open-source) + *scrolling feed* satu halaman `v2.0.0`, tanggal & kurasi terbaru |
 | **Latest Alias** | `raily.apk` | **[Unduh `raily.apk`](https://github.com/Rubeniacs/Raily/releases/download/latest/raily.apk)** | Tautan permanen ke build terbaru (`v2.2.0`) |
 | **`v1.0.0-demo` (Versi Demo)** | `raily-v1.0.0-demo.apk` | **[Unduh `raily-v1.0.0-demo.apk`](https://github.com/Rubeniacs/Raily/releases/download/v1.0.0-demo/raily-v1.0.0-demo.apk)** | Versi demo arsip awal |
 | **Semua Rilis** | Releases | **[Buka Halaman GitHub Releases](https://github.com/Rubeniacs/Raily/releases)** | Lihat seluruh rilis (`v2.2.0` & `v1.0.0-demo`) beserta catatan lengkap |
@@ -54,9 +54,9 @@ Aplikasi Android dibangun otomatis oleh GitHub Actions dan tersedia dalam dua pi
 
 ## Pengalaman Pengguna & Keunggulan Raily
 
-- **Tata Letak *Hybrid Broadsheet* 3-Tab (`Briefing · Jelajah · Pustaka`)**: Memadukan masthead crimson serif `The Raily` (`General · Dunia` | `Personal · Jurnal`), *Hero Headline Spread* foto ber-*scrim* kontras tinggi dengan *Drop-Cap*, grid 2 kolom bersekat garis tipis, indeks bernomor `01–12`, grafik kurs langsung `USD/IDR` (*Vico*), serta sorotan *Espresso Ink* di atas latar benturan dua gelombang lingkaran geometri (*Morning Newsprint* & *Evening Charcoal*).
+- **Masthead Klasik `The Raily` + *Scrolling Feed* Satu Halaman (`v2.0.0`)**: Bagian atas memakai kepala koran crimson serif `The Raily` (`ID | EN`, tanggal hari ini, `◆ EDISI PAGI · 06:00 WIB ◆` tanpa teks durasi baca, serta `General · Dunia` | `Personal · Jurnal` tanpa bilah sumber open-source), sedangkan bagian bawah tetap mempertahankan *scrolling feed* satu halaman yang bersih dan mulus (tanpa bilah 3-tab bawah) di atas latar benturan dua gelombang lingkaran geometri (*Morning Newsprint* & *Evening Charcoal*).
 - **Headline & Tanggal Terkurasi Ketat**: Seluruh kiriman diurutkan dari yang paling mutakhir (*newest-first*), otomatis menyaring artikel usang (>90 hari) serta konten hiburan/fandom, dan menampilkan tanggal manusiawi yang utuh (`Hari ini · 30 Des 2026`, `28 Des 2026`) tanpa terpotong.
-- **Tipografi Baca Bersih & Tanpa Label Teknis**: Seluruh teks artikel menggunakan perataan kiri-kanan (*justified*) dengan spasi indentasi di awal paragraf, bebas potongan kode HTML/markdown/lisensi mentah, tanpa teks `CC-BY`, tanpa bar status sumber teknis, dan tanpa teks durasi baca. Mendukung **Baca Artikel Penuh**, **Simpan Markah (*Saved*)**, **Catatan Pribadi (*My Note*)**, **Bagikan (*Share*)**, pencarian instan, filter **`Harian | Bulanan`**, serta pilihan bahasa **`ID | EN`**.
+- **Tipografi Baca Bersih & Tanpa Label Teknis**: Seluruh teks artikel menggunakan perataan kiri-kanan (*justified*) dengan spasi indentasi di awal paragraf, bebas potongan kode HTML/markdown/lisensi mentah, tanpa teks `CC-BY`, tanpa bar status sumber teknis, dan tanpa teks durasi baca. Mendukung **Baca Artikel Penuh**, **Simpan Markah (*Saved*)**, **Catatan Pribadi (*My Note*)**, **Bagikan (*Share*)**, pencarian instan, filter **`Semua | Harian | Bulanan`**, serta pilihan bahasa **`ID | EN`**.
 - **Mesin Kurasi 150 Pertanyaan Riset di Balik Layar**: Di belakang antarmuka editorial yang tenang, Raily menyaring sumber primer dunia secara otomatis — mencakup legislasi & regulasi pemerintah (AS, Indonesia, Tiongkok), bank sentral & ekonomi global (*Federal Reserve, BIS, Bank of England, WTO*), makalah ilmiah terbaru (*Nature, NASA, arXiv, OpenAlex*), serta rilis rekayasa resmi dari perusahaan teknologi utama.
 
 ---
@@ -99,7 +99,7 @@ flowchart LR
 
 ### Front-End Android (`app/` — `com.raily.editorial`, `v2.2.0`)
 
-- **Antarmuka**: Jetpack Compose Material 3, tata letak *Hybrid Broadsheet* 3-tab (`Briefing · Jelajah · Pustaka`), `NewsprintBackdrop` gelombang geometri dua warna, tipografi `Newsreader` & `Public Sans`, grafik `Vico`, mode Siang/Malam, serta switcher **`ID | EN`**.
+- **Antarmuka**: Jetpack Compose Material 3, masthead klasik `The Raily` (`General · Dunia` | `Personal · Jurnal`) + *single-page vertical scrolling feed* (`v2.0.0`), `NewsprintBackdrop` gelombang geometri dua warna, tipografi `Newsreader` & `Public Sans`, mode Siang/Malam, serta switcher **`ID | EN`**.
 - **Mode Baca & Sanitasi Konten**: Ekstraktor artikel penuh berbasis **Readability4J** (`1.0.8`) dan pembersih teks internal yang menghapus seluruh tag HTML, *shortcode*, templat wiki, dan teks teknis sebelum dirender.
 - **Penyimpanan Lokal**: **Room SQLite v5** (`exportSchema = true`, migrasi non-destruktif `MIGRATION_2_3`, `MIGRATION_3_4`, dan `MIGRATION_4_5`) untuk cache *feed* offline, daftar kiriman tersimpan, dan catatan pribadi pengguna.
 - **Keamanan**: `network_security_config.xml` wajib HTTPS, `allowBackup="false"`, batas ukuran respons `2 MB`, R8/ProGuard pada build rilis, dan nol kredensial rahasia di dalam APK.

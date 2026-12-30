@@ -16,7 +16,7 @@ android {
     applicationId = "com.raily.editorial"
     minSdk = 24
     targetSdk = 35
-    versionCode = 4
+    versionCode = 5
     versionName = "2.2.0"
 
     val backendUrl = (project.findProperty("RAILY_BACKEND_BASE_URL") as String?)
