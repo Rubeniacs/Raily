@@ -22,7 +22,7 @@ class TheConversationAdapter(SourceAdapter):
     """
 
     source_id = "personal_the_conversation"
-    source_name = "The Conversation (Indonesia & Global · CC-BY-ND)"
+    source_name = "The Conversation (Indonesia & Global)"
     category = SourceCategory.ACADEMIC
     country_code = "INTL"
     base_url = "https://theconversation.com"
@@ -84,7 +84,7 @@ class WikimediaHistoryAdapter(SourceAdapter):
     """
 
     source_id = "personal_wikimedia_history"
-    source_name = "Wikimedia On This Day (CC-BY-SA 4.0)"
+    source_name = "Wikimedia On This Day"
     category = SourceCategory.ACADEMIC
     country_code = "INTL"
     base_url = "https://api.wikimedia.org"
@@ -119,7 +119,7 @@ class WikimediaHistoryAdapter(SourceAdapter):
                     canonical_title=f"{year}: {title}" if year else title,
                     original_language="en",
                     doc_type="HISTORY_RECORD",
-                    institution_name="Wikimedia Foundation (CC-BY-SA)",
+                    institution_name="Wikipedia",
                     published_at=None,
                     retrieved_at=now,
                     content_hash_sha256=self.sha256_text(f"{page_url}|{year}|{text}"),

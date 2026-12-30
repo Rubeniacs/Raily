@@ -75,19 +75,27 @@ object ArticleReaderExtractor {
         imageUrl: String?
     ): ExtractedReaderArticle {
         val parsed = Readability4J(url, html).parse()
-        val resolvedTitle = parsed.title?.trim().takeIf { !it.isNullOrBlank() } ?: fallbackTitle
-        val byline = parsed.byline?.trim().takeIf { !it.isNullOrBlank() }
+        val resolvedTitle = LiveEditorialFetcher.sanitizeEditorialText(parsed.title.orEmpty())
+            .ifBlank { LiveEditorialFetcher.sanitizeEditorialText(fallbackTitle) }
+        val byline = parsed.byline?.let { LiveEditorialFetcher.sanitizeEditorialText(it) }
+            ?.takeIf { it.isNotBlank() }
 
-        val markdown = parsed.articleContent?.let { domElement ->
+        val rawMarkdown = parsed.articleContent?.let { domElement ->
             convertElementToMarkdown(domElement).trim()
         }.takeIf { !it.isNullOrBlank() }
             ?: parsed.textContent?.trim()?.let { plain ->
                 plain.split(Regex("\\n{2,}"))
-                    .map { it.trim().replace(Regex("\\s+"), " ") }
+                    .map { LiveEditorialFetcher.sanitizeEditorialText(it) }
                     .filter { it.isNotBlank() }
                     .joinToString("\n\n")
             }
-            ?: "Full article text could not be extracted cleanly from **$domain**. Tap *Open Original* below to read on the publisher's page."
+            ?: "Teks lengkap belum dapat dimuat dari $domain. Ketuk Buka Asli di bawah untuk membaca langsung di halaman penerbit."
+
+        val markdown = rawMarkdown
+            .replace(Regex("\\[/?[a-zA-Z0-9_-]+(?:\\s+[^\\]]*)?\\]"), " ")
+            .replace("`", "")
+            .replace(Regex("\\n{3,}"), "\n\n")
+            .trim()
 
         val wordCount = markdown.split(Regex("\\s+")).count { it.isNotBlank() }
         val readMinutes = (wordCount / 210).coerceAtLeast(1)
@@ -187,8 +195,8 @@ object ArticleReaderExtractor {
                         }
                         "br" -> sb.append("\n")
                         "hr" -> sb.append("\n\n---\n\n")
-                        "script", "style", "noscript", "svg", "button", "form", "nav", "footer" -> {
-                            // Strip non-editorial chrome
+                        "script", "style", "noscript", "svg", "button", "form", "nav", "footer", "iframe", "aside", "figure", "figcaption", "code", "pre" -> {
+                            // Strip non-editorial chrome and raw code blocks
                         }
                         else -> appendChildrenMarkdown(child, sb)
                     }

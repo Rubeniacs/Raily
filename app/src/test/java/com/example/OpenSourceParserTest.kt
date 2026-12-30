@@ -389,7 +389,20 @@ class OpenSourceParserTest {
         """.trimIndent()
         val wikiItems = LiveEditorialFetcher.parseWikimediaHistoryToEditorial(wikiJson, limit = 2)
         assertEquals(1, wikiItems.size)
-        assertTrue(wikiItems.first().pillarId.contains("WIKIMEDIA"))
+        assertEquals("SEJARAH", wikiItems.first().pillarId)
+
+        // Verify weird HTML/shortcode/wiki/backtick/CC-BY debris is completely stripped from content
+        val messy = """<!-- comment -->[caption id="att_1"]Photo[/caption] &lt;p&gt;Bank Indonesia &amp;#8217;26 `code` {{Infobox}} (CC-BY 3.0) CC.BY 3.0 <script>alert(1)</script> stabil.[…]&lt;/p&gt;"""
+        val cleaned = LiveEditorialFetcher.sanitizeEditorialText(messy)
+        assertTrue(!cleaned.contains("<"))
+        assertTrue(!cleaned.contains("[caption"))
+        assertTrue(!cleaned.contains("`"))
+        assertTrue(!cleaned.contains("{{"))
+        assertTrue(!cleaned.contains("alert(1)"))
+        assertTrue(!cleaned.contains("CC-BY", ignoreCase = true))
+        assertTrue(!cleaned.contains("CC.BY", ignoreCase = true))
+        assertTrue(cleaned.contains("Bank Indonesia"))
+        assertTrue(cleaned.contains("stabil"))
 
         val congressXml = """
             <rss version="2.0"><channel><item>

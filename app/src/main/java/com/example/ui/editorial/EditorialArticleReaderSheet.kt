@@ -44,6 +44,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -62,9 +65,139 @@ import com.example.ui.components.VerifiedSeriesChartCard
 import com.example.ui.theme.LocalRailyPaper
 import com.example.ui.theme.NewsreaderSerif
 import com.example.ui.theme.PublicSans
-import com.mikepenz.markdown.m3.Markdown
-import com.mikepenz.markdown.m3.markdownColor
-import com.mikepenz.markdown.m3.markdownTypography
+
+/**
+ * Clean native editorial prose renderer — prevents raw markdown symbols, backticks,
+ * code blocks, or stray markup from ever leaking visually into reading copy.
+ */
+@Composable
+fun CleanEditorialProse(
+    rawText: String,
+    bodyFontSize: androidx.compose.ui.unit.TextUnit,
+    bodyLineHeight: androidx.compose.ui.unit.TextUnit,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalRailyPaper.current
+    val blocks = rawText
+        .replace("`", "")
+        .split(Regex("\\n{2,}"))
+        .map { it.trim() }
+        .filter { it.isNotBlank() && it != "---" }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        blocks.forEach { block ->
+            when {
+                block.startsWith("### ") -> {
+                    Text(
+                        text = stripInlineMarkdown(block.removePrefix("### ").trim()),
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = NewsreaderSerif,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = p.inkPrimary
+                    )
+                }
+                block.startsWith("## ") -> {
+                    Text(
+                        text = stripInlineMarkdown(block.removePrefix("## ").trim()),
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = NewsreaderSerif,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = p.inkPrimary
+                    )
+                }
+                block.startsWith("# ") -> {
+                    Text(
+                        text = stripInlineMarkdown(block.removePrefix("# ").trim()),
+                        style = MaterialTheme.typography.headlineLarge.copy(fontFamily = NewsreaderSerif),
+                        color = p.inkPrimary
+                    )
+                }
+                block.startsWith("> ") -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.5.dp)
+                                .height(40.dp)
+                                .background(p.mastheadRed)
+                        )
+                        Text(
+                            text = stripInlineMarkdown(block.removePrefix("> ").trim()),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = NewsreaderSerif,
+                                fontStyle = FontStyle.Italic,
+                                fontSize = bodyFontSize,
+                                lineHeight = bodyLineHeight
+                            ),
+                            color = p.inkSecondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                block.lines().all { it.trim().startsWith("- ") || it.trim().startsWith("• ") } -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        block.lines().forEach { line ->
+                            val cleanItem = stripInlineMarkdown(
+                                line.trim().removePrefix("- ").removePrefix("• ").trim()
+                            )
+                            if (cleanItem.isNotBlank()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("•", style = MaterialTheme.typography.bodyLarge, color = p.mastheadRed)
+                                    Text(
+                                        text = cleanItem,
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            fontFamily = PublicSans,
+                                            fontSize = bodyFontSize,
+                                            lineHeight = bodyLineHeight
+                                        ),
+                                        color = p.inkPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    Text(
+                        text = stripInlineMarkdown(block),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = PublicSans,
+                            fontSize = bodyFontSize,
+                            lineHeight = bodyLineHeight,
+                            textAlign = TextAlign.Justify,
+                            textIndent = TextIndent(firstLine = 24.sp),
+                            lineBreak = LineBreak.Paragraph
+                        ),
+                        color = p.inkPrimary
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun stripInlineMarkdown(text: String): String {
+    return text
+        // Convert markdown links [label](url) -> label
+        .replace(Regex("\\[([^\\]]+)\\]\\([^)]+\\)"), "$1")
+        .replace("**", "")
+        .replace("__", "")
+        .replace("`", "")
+        .replace(Regex("(?<=\\s|^)\\*([^*]+)\\*(?=\\s|$|[.,;:!?])"), "$1")
+        .replace(Regex("<[^>]+>"), " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+}
 
 /**
  * Full Broadsheet Long-Form Reader for Original Raily Editorial Articles.
@@ -183,45 +316,6 @@ fun EditorialArticleReaderSheet(
                 }
             }
 
-            // Explicit Live Source vs Demonstration Transparency Banner
-            if (article.isDemonstration) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(p.accentOchreBg)
-                        .border(0.75.dp, p.accentOchre.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (isId) "ARSIP CONTOH OFFLINE · BUKAN BERITA TERKINI LIVE"
-                        else "OFFLINE SAMPLE ARCHIVE · NOT LIVE BREAKING NEWS",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = p.accentOchre
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(p.accentLiveBg)
-                        .border(0.75.dp, p.accentLive.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (isId) "SUMBER ONLINE LANGSUNG · ${article.publishedAtDisplay ?: "TERKINI"}"
-                        else "LIVE ONLINE SOURCE · ${article.publishedAtDisplay ?: "LATEST"}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = p.accentLive
-                    )
-                }
-            }
-
             if (!article.imageUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = article.imageUrl,
@@ -282,13 +376,16 @@ fun EditorialArticleReaderSheet(
 
             DoubleHairlineRule(strongTop = true)
 
-            // Lead Orientation Paragraph
+            // Lead Orientation Paragraph (Justified with classic first-line newspaper indent)
             Text(
                 text = article.leadSummary(language),
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = FontWeight.Medium,
                     fontSize = bodyFontSize,
-                    lineHeight = bodyLineHeight
+                    lineHeight = bodyLineHeight,
+                    textAlign = TextAlign.Justify,
+                    textIndent = TextIndent(firstLine = 24.sp),
+                    lineBreak = LineBreak.Paragraph
                 ),
                 color = p.inkPrimary
             )
@@ -324,8 +421,8 @@ fun EditorialArticleReaderSheet(
                     Icon(Icons.AutoMirrored.Outlined.Article, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (isId) "BACA TEKS PENUH TANPA IKLAN (READABILITY4J)"
-                        else "READ FULL AD-FREE ARTICLE (READABILITY4J)",
+                        text = if (isId) "BACA ARTIKEL LENGKAP"
+                        else "READ FULL ARTICLE",
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -365,36 +462,11 @@ fun EditorialArticleReaderSheet(
                 }
             }
 
-            // Long-Form Original Markdown Prose
-            Markdown(
-                content = article.bodyMarkdown(language),
-                colors = markdownColor(
-                    text = p.inkPrimary,
-                    codeBackground = p.paperElevated,
-                    dividerColor = p.rule
-                ),
-                typography = markdownTypography(
-                    h1 = MaterialTheme.typography.headlineLarge.copy(fontFamily = NewsreaderSerif),
-                    h2 = MaterialTheme.typography.headlineMedium.copy(fontFamily = NewsreaderSerif),
-                    h3 = MaterialTheme.typography.headlineSmall.copy(fontFamily = NewsreaderSerif),
-                    text = MaterialTheme.typography.bodyLarge.copy(
-                        fontFamily = PublicSans,
-                        fontSize = bodyFontSize,
-                        lineHeight = bodyLineHeight
-                    ),
-                    paragraph = MaterialTheme.typography.bodyLarge.copy(
-                        fontFamily = PublicSans,
-                        fontSize = bodyFontSize,
-                        lineHeight = bodyLineHeight
-                    ),
-                    quote = MaterialTheme.typography.bodyLarge.copy(
-                        fontFamily = NewsreaderSerif,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = bodyFontSize,
-                        lineHeight = bodyLineHeight
-                    )
-                ),
-                modifier = Modifier.fillMaxWidth()
+            // Clean Native Editorial Prose (Zero raw code / markdown artifacts)
+            CleanEditorialProse(
+                rawText = article.bodyMarkdown(language),
+                bodyFontSize = bodyFontSize,
+                bodyLineHeight = bodyLineHeight
             )
 
             // Epistemic Evidence vs Interpretation Separation (Section 21)
@@ -450,12 +522,12 @@ fun EditorialArticleReaderSheet(
                 DoubleHairlineRule(strongTop = true)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     CategoryKicker(
-                        label = if (isId) "Baca Versi Lain · Telusuri Sumber Asli" else "Read Other Perspectives · Primary Sources",
+                        label = if (isId) "Baca Versi Lain · Sumber Asli" else "Read Other Perspectives · Original Sources",
                         squareColor = p.mastheadRed
                     )
                     Text(
-                        text = if (isId) "Artikel Raily tidak menggantikan dokumen asli. Bandingkan langsung melalui sumber primer dan perspektif alternatif berikut:"
-                        else "Raily's synthesis never replaces original evidence. Explore the primary records and alternative perspectives below:",
+                        text = if (isId) "Telusuri laporan asli dan perspektif pembanding berikut:"
+                        else "Explore the original reporting and related sources below:",
                         style = MaterialTheme.typography.bodySmall,
                         color = p.inkMuted
                     )

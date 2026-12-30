@@ -106,13 +106,13 @@ fun OpenSourceStatusBar(
             )
             Text(
                 text = when {
-                    isRefreshing -> if (isId) "MENGAMBIL BERITA OPEN-SOURCE…" else "FETCHING OPEN-SOURCE NEWS…"
-                    liveCount > 0 -> if (isId) "$liveCount/${visibleWireSources.size} SUMBER OPEN-SOURCE AKTIF · GDELT · CC-BY · GOV · WB"
-                    else "$liveCount/${visibleWireSources.size} OPEN-SOURCE WIRES LIVE · GDELT · CC-BY · GOV · WB"
-                    activeCount > 0 -> if (isId) "$activeCount/${visibleWireSources.size} TERSIMPAN OFFLINE · KETUK UNTUK DETAIL"
-                    else "$activeCount/${visibleWireSources.size} CACHED OFFLINE · TAP FOR SOURCES"
-                    else -> if (isId) "SUMBER OPEN-SOURCE · KETUK UNTUK MUAT ULANG"
-                    else "OPEN-SOURCE WIRES · TAP TO REFRESH"
+                    isRefreshing -> if (isId) "MEMPERBARUI EDISI…" else "UPDATING EDITION…"
+                    liveCount > 0 -> if (isId) "$liveCount/${visibleWireSources.size} SUMBER AKTIF"
+                    else "$liveCount/${visibleWireSources.size} SOURCES ACTIVE"
+                    activeCount > 0 -> if (isId) "$activeCount/${visibleWireSources.size} TERSIMPAN OFFLINE"
+                    else "$activeCount/${visibleWireSources.size} SAVED OFFLINE"
+                    else -> if (isId) "KETUK UNTUK MEMPERBARUI"
+                    else "TAP TO REFRESH"
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = p.inkMuted,
@@ -206,9 +206,9 @@ fun OpenSourceFeedsSheet(
             }
             Text(
                 text = if (isId) {
-                    "Raily terhubung langsung ke API publik terbuka tanpa kunci API (GDELT DOC 2.0, ECB Frankfurter, World Bank, USGS, Wikimedia, dan Open Library) serta menyimpannya untuk baca offline."
+                    "Daftar sumber berita dan data resmi yang digunakan pada edisi hari ini."
                 } else {
-                    "Raily connects directly to keyless public APIs (GDELT DOC 2.0, ECB Frankfurter, World Bank, USGS, Wikimedia, and Open Library) and caches responses locally for offline reading."
+                    "Official publications and data sources referenced in today's edition."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = p.inkSecondary

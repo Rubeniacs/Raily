@@ -45,7 +45,7 @@ class IndonesiaOfficialAdapter(SourceAdapter):
                         canonical_title=title,
                         original_language="id",
                         doc_type="OPEN_SOURCE_REPORT",
-                        institution_name="Global Voices Indonesia (CC-BY 3.0)",
+                        institution_name="Global Voices Indonesia",
                         published_at=None,
                         retrieved_at=now,
                         content_hash_sha256=self.sha256_text(f"{url}|{title}"),

@@ -4,10 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,36 +34,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.AppLanguage
 import com.example.domain.EditorialArticle
+import com.example.domain.V2BriefingItem
 import com.example.ui.MeridianUiState
 import com.example.ui.components.BroadsheetNavTab
 import com.example.ui.components.CategoryKicker
 import com.example.ui.components.DoubleHairlineRule
-import com.example.ui.components.EditorialFilterChip
 import com.example.ui.components.EditorialFolioBand
 import com.example.ui.components.EditorialStamp
 import com.example.ui.components.HairlineDivider
 import com.example.ui.components.LanguageSwitchBar
-import com.example.ui.components.OpenSourceStatusBar
 import com.example.ui.theme.LocalRailyPaper
+import com.example.ui.theme.NewsreaderSerif
 
 private enum class LibraryShelf(val labelId: String, val labelEn: String) {
-    SAVED("Tersimpan", "Saved"),
-    EDITIONS("Edisi Lampau", "Editions"),
-    DOCS_VIDEO("Dokumen & Video", "Docs & Video"),
-    INTERESTS("Minat", "Interests")
+    SAVED_NOTES("Tersimpan & Catatan", "Saved & Notes"),
+    EDITIONS("Arsip Edisi", "Editions"),
+    PRIMARY_DOCS("Dokumen Primer", "Primary Docs")
 }
 
 /**
  * Primary Destination 3: LIBRARY
- * Personal archive of saved articles, historical 8-hour editions (with duplicate suppression audit),
- * primary source registry & video briefings, and intellectual interest profile (excluding coursework).
+ * Personal research archive containing saved briefings, personal research notes & item links,
+ * daily/monthly edition history, and direct primary-source document links.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LibraryScreen(
     state: MeridianUiState,
@@ -75,6 +71,7 @@ fun LibraryScreen(
     onSelectLanguage: (AppLanguage) -> Unit,
     contentPadding: PaddingValues,
     onOpenEditorialArticle: (EditorialArticle) -> Unit,
+    onOpenV2Item: (V2BriefingItem) -> Unit,
     onToggleSaveEditorial: (String) -> Unit,
     onToggleInterest: (String, Boolean) -> Unit,
     onRefreshFeeds: () -> Unit,
@@ -85,15 +82,15 @@ fun LibraryScreen(
     val isId = lang == AppLanguage.ID
     val uriHandler = LocalUriHandler.current
 
-    var activeShelf by remember { mutableStateOf(LibraryShelf.SAVED) }
-    val allCombinedArticles = remember(state.openSource) {
-        (state.openSource.liveGeneralArticles + state.openSource.livePersonalArticles).distinctBy { it.id }
+    var activeShelf by remember { mutableStateOf(LibraryShelf.SAVED_NOTES) }
+
+    val savedV2Items = remember(state.v2Edition.items, state.savedEditorialIds, state.researchNotes) {
+        state.v2Edition.items.filter {
+            state.savedEditorialIds.contains(it.id) || state.researchNotes.containsKey(it.id)
+        }
     }
-    val savedArticles = remember(allCombinedArticles, state.savedEditorialIds) {
-        allCombinedArticles.filter { state.savedEditorialIds.contains(it.id) }
-    }
-    val allPrimaryDocs = remember(allCombinedArticles) {
-        allCombinedArticles.flatMap { it.alternativeLinks }.distinctBy { it.url }
+    val allPrimaryItems = remember(state.v2Edition.items) {
+        state.v2Edition.items.distinctBy { it.sourceUrl }
     }
 
     LazyColumn(
@@ -105,12 +102,11 @@ fun LibraryScreen(
             bottom = contentPadding.calculateBottomPadding() + 28.dp
         )
     ) {
-        // Full-Bleed Tinted Library Masthead
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(p.paperElevated.copy(alpha = if (p.isDark) 0.72f else 0.65f))
+                    .background(p.paperElevated.copy(alpha = if (p.isDark) 0.74f else 0.68f))
             ) {
                 Row(
                     modifier = Modifier
@@ -119,146 +115,88 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    LanguageSwitchBar(language = lang, onSelectLanguage = onSelectLanguage)
-                    IconButton(onClick = onToggleBedtime, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            imageVector = if (isBedtime) Icons.Outlined.WbSunny else Icons.Outlined.Bedtime,
-                            contentDescription = "Toggle theme",
-                            tint = p.inkPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    Text(
+                        text = if (isId) "ARSIP RISET PERSONAL" else "PERSONAL RESEARCH ARCHIVE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.inkSecondary
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LanguageSwitchBar(language = lang, onSelectLanguage = onSelectLanguage)
+                        IconButton(onClick = onToggleBedtime, modifier = Modifier.size(30.dp)) {
+                            Icon(
+                                imageVector = if (isBedtime) Icons.Outlined.WbSunny else Icons.Outlined.Bedtime,
+                                contentDescription = null,
+                                tint = p.inkPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
-                HairlineDivider(color = p.rule.copy(alpha = 0.7f))
                 Text(
-                    text = if (isId) "Pustaka Pribadi" else "Personal Library",
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 36.sp, lineHeight = 38.sp),
-                    color = p.mastheadRed,
+                    text = if (isId) "Pustaka Riset" else "Research Library",
+                    style = MaterialTheme.typography.displayMedium.copy(fontFamily = NewsreaderSerif),
+                    color = p.inkPrimary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 3.dp)
+                        .padding(horizontal = 20.dp, vertical = 6.dp)
                 )
-                Text(
-                    text = "◆  ${if (isId) "ARSIP TERSIMPAN · RIWAYAT EDISI 8 JAM · DOKUMEN PRIMER" else "SAVED ARCHIVE · 8-HOUR EDITION HISTORY · PRIMARY DOCUMENTS"}  ◆",
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.9.sp),
-                    color = p.inkMuted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 10.dp)
-                )
-                Box(modifier = Modifier.fillMaxWidth().height(2.5.dp).background(p.ruleStrong))
-                Spacer(Modifier.height(2.5.dp))
-                HairlineDivider(color = p.ruleStrong.copy(alpha = 0.45f))
+                DoubleHairlineRule(modifier = Modifier.padding(horizontal = 20.dp))
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     LibraryShelf.entries.forEach { shelf ->
                         BroadsheetNavTab(
                             label = if (isId) shelf.labelId else shelf.labelEn,
-                            selected = shelf == activeShelf,
-                            accentColor = p.mastheadRed,
+                            selected = activeShelf == shelf,
                             onClick = { activeShelf = shelf }
                         )
                     }
                 }
-                HairlineDivider(color = p.ruleStrong.copy(alpha = 0.4f))
+                HairlineDivider()
             }
         }
 
         when (activeShelf) {
-            LibraryShelf.SAVED -> {
-                if (savedArticles.isEmpty()) {
+            LibraryShelf.SAVED_NOTES -> {
+                if (savedV2Items.isEmpty()) {
                     item {
-                        EditorialFolioBand(topStrongRule = false, verticalPadding = 22.dp) {
-                            CategoryKicker(label = if (isId) "Arsip Bacaan" else "Saved Shelf", squareColor = p.accentOchre)
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = if (isId) "Belum ada artikel yang disimpan." else "No saved articles yet.",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = p.inkPrimary
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = if (isId) "Ketuk ikon marka buku pada artikel General atau Personal di tab Briefing untuk menyimpannya di sini."
-                                else "Tap the bookmark icon on any General or Personal article in Briefing to archive it here.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = p.inkSecondary
-                            )
-                        }
-                    }
-                } else {
-                    items(savedArticles, key = { "saved_art_${it.id}" }) { article ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenEditorialArticle(article) }
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                CategoryKicker(label = article.pillar(lang), squareColor = p.mastheadRed)
-                                Text(article.headline(lang), style = MaterialTheme.typography.headlineSmall, color = p.inkPrimary)
-                                Text(article.institutionBadge, style = MaterialTheme.typography.labelSmall, color = p.inkMuted)
-                            }
-                            IconButton(onClick = { onToggleSaveEditorial(article.id) }) {
-                                Icon(Icons.Rounded.Bookmark, contentDescription = "Remove bookmark", tint = p.mastheadRed, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                        HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
-                    }
-                }
-            }
-
-            LibraryShelf.EDITIONS -> {
-                item {
-                    EditorialFolioBand(topStrongRule = false, verticalPadding = 16.dp) {
-                        CategoryKicker(
-                            label = if (isId) "Siklus Publikasi 8 Jam · WIB" else "8-Hour Edition Cycle · Asia/Jakarta",
-                            squareColor = p.mastheadRed
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = if (isId) "Edisi diterbitkan pukul 06:00, 14:00, dan 22:00 WIB. Topik yang tidak mengalami perubahan material tidak diterbitkan ulang."
-                            else "Editions publish at 06:00, 14:00, and 22:00 WIB. Unchanged stories are suppressed rather than republished as new.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.inkSecondary
-                        )
-                    }
-                }
-
-                if (state.syncedEditionHistory.isEmpty()) {
-                    item {
-                        EditorialFolioBand(topStrongRule = false, verticalPadding = 20.dp) {
-                            Text(
-                                text = if (isId) "Belum ada riwayat edisi tersinkronisasi." else "No synced edition history yet.",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = p.inkPrimary
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = if (isId) "Setiap kali Raily menyinkronkan edisi 8 jam dari sumber open-source atau backend, catatan edisinya akan tersimpan otomatis di sini."
-                                else "Each 8-hour sync from open-source wires or the Raily backend is permanently archived here.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = p.inkSecondary
-                            )
-                        }
-                    }
-                } else {
-                    items(state.syncedEditionHistory, key = { it.editionId }) { ed ->
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 13.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                .padding(horizontal = 24.dp, vertical = 48.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (isId) "Belum Ada Dossier atau Catatan Tersimpan"
+                                else "No Saved Dossiers or Notes Yet",
+                                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = NewsreaderSerif),
+                                color = p.inkPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = if (isId) "Simpan perkembangan penting atau tulis catatan riset dari halaman Briefing untuk membangun memori intelektual Anda."
+                                else "Bookmark key developments or write research notes from any Briefing dossier to build your persistent knowledge memory.",
+                                style = MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center),
+                                color = p.inkSecondary
+                            )
+                        }
+                    }
+                } else {
+                    items(savedV2Items, key = { "saved_${it.id}" }) { item ->
+                        val note = state.researchNotes[item.id]
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenV2Item(item) }
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -266,122 +204,174 @@ fun LibraryScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 CategoryKicker(
-                                    label = "${ed.dateLabel} · ${ed.cycleLabel}",
+                                    label = "${item.questionCode} · ${item.sourceName}",
                                     squareColor = p.mastheadRed
                                 )
-                                EditorialStamp(
-                                    text = "${ed.articleCount} ${if (isId) "ARTIKEL" else "ARTICLES"}",
-                                    accentColor = p.accentNavy,
-                                    backgroundColor = p.accentNavyBg
-                                )
+                                IconButton(
+                                    onClick = { onToggleSaveEditorial(item.id) },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Bookmark,
+                                        contentDescription = null,
+                                        tint = p.mastheadRed,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                             Text(
-                                text = if (ed.sourceMode == "RAILY_BACKEND") {
-                                    if (isId) "Edisi Backend Raily (Terverifikasi QA)" else "Raily Backend Edition (QA Verified)"
-                                } else {
-                                    if (isId) "Edisi Open-Source Langsung" else "Direct Open-Source Edition"
-                                },
-                                style = MaterialTheme.typography.headlineSmall,
+                                text = item.headline(lang),
+                                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = NewsreaderSerif),
                                 color = p.inkPrimary
                             )
-                            if (ed.suppressedCount > 0) {
+                            if (note != null && note.noteText.isNotBlank()) {
                                 Text(
-                                    text = if (isId) "Anti-duplikasi aktif: ${ed.suppressedCount} topik tanpa perubahan material ditahan."
-                                    else "Duplicate suppression active: ${ed.suppressedCount} unchanged developments withheld.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = p.accentLive
+                                    text = "\"${note.noteText}\"",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontStyle = FontStyle.Italic,
+                                        lineHeight = 20.sp
+                                    ),
+                                    color = p.accentWorld
                                 )
                             }
+                            val linkedCount = note?.linkedItemIdsCsv?.split(",")?.count { it.isNotBlank() } ?: 0
+                            if (linkedCount > 0) {
+                                EditorialStamp(
+                                    text = if (isId) "TERHUBUNG DENGAN $linkedCount RISET" else "LINKED TO $linkedCount RESEARCH ITEMS",
+                                    accentColor = p.accentNavy
+                                )
+                            }
+                            HairlineDivider(modifier = Modifier.padding(top = 6.dp))
                         }
-                        HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
                     }
                 }
             }
 
-            LibraryShelf.DOCS_VIDEO -> {
+            LibraryShelf.EDITIONS -> {
                 item {
-                    EditorialFolioBand(topStrongRule = false, verticalPadding = 16.dp) {
-                        CategoryKicker(
-                            label = if (isId) "Registri Sumber Open-Source Aktif" else "Active Open-Source Document Registry",
-                            squareColor = p.accentNavy
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = if (isId) "Seluruh tautan di bawah berasal langsung dari sumber open-source & domain publik yang sedang aktif (GDELT 2.0, Global Voices CC-BY, Wikinews, Federal Register, Congress.gov, The Conversation, Wikimedia)."
-                            else "Every link below comes directly from active open-source & public-domain feeds (GDELT 2.0, Global Voices CC-BY, Wikinews, Federal Register, Congress.gov, The Conversation, Wikimedia).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.inkSecondary
-                        )
+                    EditorialFolioBand(verticalPadding = 10.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isId) "ARSIP EDISI HARIAN & BULANAN" else "DAILY & MONTHLY EDITION ARCHIVE",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = p.accentNavy
+                            )
+                            Text(
+                                text = "${state.syncedEditionHistory.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = p.inkSecondary
+                            )
+                        }
                     }
                 }
+                if (state.syncedEditionHistory.isEmpty()) {
+                    item {
+                        Text(
+                            text = if (isId) "Riwayat edisi akan tercatat otomatis setiap kali edisi harian diperbarui."
+                            else "Historical editions are logged automatically each time a daily edition refreshes.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.inkSecondary,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)
+                        )
+                    }
+                } else {
+                    items(state.syncedEditionHistory, key = { it.editionId }) { hist ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${hist.dateLabel} · ${hist.cycleLabel}",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = NewsreaderSerif),
+                                    color = p.inkPrimary
+                                )
+                                Text(
+                                    text = "${hist.articleCount} ${if (isId) "item" else "items"}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = p.mastheadRed
+                                )
+                            }
+                            if (hist.suppressedCount > 0) {
+                                Text(
+                                    text = if (isId) "${hist.suppressedCount} duplikat tanpa perubahan disaring keluar."
+                                    else "${hist.suppressedCount} unchanged duplicates suppressed.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = p.inkSecondary
+                                )
+                            }
+                            HairlineDivider(modifier = Modifier.padding(top = 6.dp))
+                        }
+                    }
+                }
+            }
 
-                items(allPrimaryDocs, key = { it.url }) { doc ->
+            LibraryShelf.PRIMARY_DOCS -> {
+                item {
+                    EditorialFolioBand(verticalPadding = 10.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isId) "DOKUMEN & TAUTAN PRIMER EDISI INI" else "EDITION PRIMARY DOCUMENTS",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = p.accentWorld
+                            )
+                            Text(
+                                text = "${allPrimaryItems.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = p.inkSecondary
+                            )
+                        }
+                    }
+                }
+                items(allPrimaryItems, key = { "doc_${it.id}" }) { item ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { runCatching { uriHandler.openUri(doc.url) } }
-                            .padding(horizontal = 20.dp, vertical = 11.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .clickable { runCatching { uriHandler.openUri(item.sourceUrl) } }
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
                             Text(
-                                "${doc.publisher} · ${if (isId) doc.category.labelId else doc.category.labelEn}",
+                                text = "${item.questionCode} · ${item.sourceName} · ${item.publishedDate}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = p.accentNavy
+                                color = p.accentWorld
                             )
-                            Text(doc.title, style = MaterialTheme.typography.titleSmall, color = p.inkPrimary)
-                            Text(doc.perspective(lang), style = MaterialTheme.typography.bodySmall, color = p.inkSecondary)
+                            Text(
+                                text = item.headline(lang),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = p.inkPrimary
+                            )
                         }
-                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = p.mastheadRed, modifier = Modifier.size(16.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                            contentDescription = null,
+                            tint = p.inkSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                     HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
-
-            LibraryShelf.INTERESTS -> {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CategoryKicker(
-                            label = if (isId) "Profil Intelektual Personal" else "Personal Intellectual Profile",
-                            squareColor = p.mastheadRed
-                        )
-                        Text(
-                            text = if (isId) "Pilih disiplin ilmu dan minat rasa ingin tahu untuk kurasi edisi Personal (secara eksplisit mengecualikan tugas kuliah atau aktivitas kampus)."
-                            else "Select recurring intellectual domains for Personal curation (explicitly excluding university coursework and student assignments).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.inkSecondary
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            state.interests.forEach { topic ->
-                                EditorialFilterChip(
-                                    label = topic.name,
-                                    selected = topic.enabled,
-                                    accentColor = p.mastheadRed,
-                                    onClick = { onToggleInterest(topic.id, !topic.enabled) }
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        HairlineDivider()
-                        OpenSourceStatusBar(
-                            language = lang,
-                            feedStates = state.openSource.feedStates,
-                            isRefreshing = state.isRefreshingFeeds,
-                            onRefresh = onRefreshFeeds,
-                            onOpenDetails = onOpenSourcesSheet
-                        )
-                    }
-                }
-            }
         }
+
+        item { Spacer(Modifier.height(16.dp)) }
     }
 }

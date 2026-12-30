@@ -39,6 +39,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -399,7 +402,10 @@ fun EditorialDropCapText(
         text = annotated,
         style = MaterialTheme.typography.bodyMedium.copy(
             lineHeight = 22.sp,
-            fontSize = 14.5.sp
+            fontSize = 14.5.sp,
+            textAlign = TextAlign.Justify,
+            textIndent = TextIndent(firstLine = 22.sp),
+            lineBreak = LineBreak.Paragraph
         ),
         color = p.inkSecondary,
         modifier = modifier

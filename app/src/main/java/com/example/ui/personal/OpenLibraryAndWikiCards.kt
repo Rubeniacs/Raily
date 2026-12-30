@@ -52,8 +52,6 @@ import com.example.data.remote.LiveWikiHistoryItem
 import com.example.domain.HistoricalEra
 import com.example.ui.OpenLibrarySearchState
 import com.example.ui.components.CategoryKicker
-import com.example.ui.components.DataOriginInline
-import com.example.ui.components.EditorialPaperBox
 import com.example.ui.components.HairlineDivider
 import com.example.ui.theme.BarlowCondensed
 import com.example.ui.theme.LocalRailyPaper
@@ -69,26 +67,17 @@ fun OpenLibrarySearchCard(
     val p = LocalRailyPaper.current
     val uriHandler = LocalUriHandler.current
 
-    EditorialPaperBox(
-        modifier = modifier.fillMaxWidth(),
-        elevated = true,
-        borderColor = p.rule,
-        contentPadding = 14.dp
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                CategoryKicker(label = "Bibliographic Wire", squareColor = p.accentLive)
-                Text("Open Library Search", style = MaterialTheme.typography.headlineMedium, color = p.inkPrimary)
-            }
-            DataOriginInline(isLive = true, sourceLabel = "LIVE API")
-        }
+        CategoryKicker(label = "Katalog Buku", squareColor = p.accentNavy)
+        Spacer(Modifier.height(2.dp))
+        Text("Pencarian Buku", style = MaterialTheme.typography.headlineMedium, color = p.inkPrimary)
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Search bibliographic records and archival covers from Internet Archive Open Library.",
+            text = "Cari judul buku, penulis, atau topik sejarah, ekonomi politik, dan filsafat.",
             style = MaterialTheme.typography.bodySmall,
             color = p.inkSecondary
         )
@@ -243,33 +232,21 @@ fun WikiLiveHistorySection(
     val p = LocalRailyPaper.current
     val uriHandler = LocalUriHandler.current
 
-    EditorialPaperBox(
-        modifier = modifier.fillMaxWidth(),
-        elevated = true,
-        borderColor = p.rule,
-        contentPadding = 14.dp
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                CategoryKicker(label = "Live Feed · Wikimedia", squareColor = p.accentLive)
-                Text(
-                    text = "Today's Wire${dateLabel?.let { " · $it" } ?: ""}",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = p.inkPrimary
-                )
-            }
-            DataOriginInline(
-                isLive = events.isNotEmpty(),
-                sourceLabel = if (events.isNotEmpty()) "LIVE" else "SYNCING"
-            )
-        }
+        CategoryKicker(label = "Catatan Sejarah", squareColor = p.accentOchre)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "Peristiwa Hari Ini${dateLabel?.let { " · $it" } ?: ""}",
+            style = MaterialTheme.typography.headlineSmall,
+            color = p.inkPrimary
+        )
         Spacer(Modifier.height(8.dp))
         if (events.isEmpty()) {
-            Text("Retrieving historical entries from Wikimedia…", style = MaterialTheme.typography.bodySmall, color = p.inkMuted)
+            Text("Memuat catatan sejarah hari ini…", style = MaterialTheme.typography.bodySmall, color = p.inkMuted)
         } else {
             HairlineDivider()
             events.take(5).forEachIndexed { idx, ev ->
@@ -312,7 +289,7 @@ fun WikiLiveHistorySection(
                         )
                         if (ev.url.isNotBlank()) {
                             Text(
-                                text = "READ WIKIMEDIA ENTRY →",
+                                text = "BACA SELENGKAPNYA →",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = p.mastheadRed
                             )

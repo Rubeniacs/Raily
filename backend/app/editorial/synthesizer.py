@@ -192,12 +192,11 @@ class DeterministicGroundedSynthesizer(LLMProvider):
             else "Status kelembagaan mengikuti publikasi resmi sumber primer."
         )
         body_md = (
-            f"### Ringkasan Dokumen Primer ({lead.institution_name})\n\n"
+            f"## Ringkasan Dokumen ({lead.institution_name})\n\n"
             f"{excerpt_clean}\n\n"
-            f"**Institusi:** {lead.institution_name}  \n"
-            f"**Klasifikasi Epistemik:** `{lead.epistemic_default.value}` · **Status:** `{status_note}`\n\n"
-            f"{law_note} Seluruh rincian pada ringkasan ini diambil secara langsung dari dokumen sumber terverifikasi "
-            f"tanpa menambahkan angka atau klaim di luar catatan asli."
+            f"Institusi: {lead.institution_name}. Status: {status_note}.\n\n"
+            f"{law_note} Seluruh rincian pada ringkasan ini bersumber langsung dari dokumen asli "
+            f"tanpa menambahkan angka atau klaim di luar catatan resmi."
         )
         evidences = [
             {

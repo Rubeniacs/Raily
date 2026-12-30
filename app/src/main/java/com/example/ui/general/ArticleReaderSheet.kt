@@ -55,12 +55,8 @@ import com.example.ui.components.DoubleHairlineRule
 import com.example.ui.components.EditorialPaperBox
 import com.example.ui.components.EditorialStamp
 import com.example.ui.components.HairlineDivider
+import com.example.ui.editorial.CleanEditorialProse
 import com.example.ui.theme.LocalRailyPaper
-import com.example.ui.theme.NewsreaderSerif
-import com.example.ui.theme.PublicSans
-import com.mikepenz.markdown.m3.Markdown
-import com.mikepenz.markdown.m3.markdownColor
-import com.mikepenz.markdown.m3.markdownTypography
 
 /**
  * ReadYou-inspired distraction-free Broadsheet Reader Sheet.
@@ -235,8 +231,8 @@ fun ArticleReaderSheet(
                 }
                 readerState.extracted?.let { ex ->
                     EditorialStamp(
-                        text = if (ex.isFromCache) (if (isId) "CACHE OFFLINE" else "OFFLINE CACHE")
-                        else (if (isId) "MODE BACA" else "READER MODE"),
+                        text = if (ex.isFromCache) (if (isId) "TERSIMPAN" else "SAVED")
+                        else (if (isId) "ARTIKEL" else "ARTICLE"),
                         accentColor = if (ex.isFromCache) p.accentOchre else p.accentLive,
                         backgroundColor = if (ex.isFromCache) p.accentOchreBg else p.accentLiveBg
                     )
@@ -280,13 +276,13 @@ fun ArticleReaderSheet(
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    if (isId) "Menyiapkan tampilan baca bersih…" else "Extracting clean reader edition…",
+                                    if (isId) "Memuat artikel lengkap…" else "Loading full article…",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = p.inkPrimary
                                 )
                                 Text(
-                                    if (isId) "Membersihkan iklan & tata letak dengan Readability4J."
-                                    else "Stripping ads & layout clutter with Readability4J.",
+                                    if (isId) "Menyiapkan teks agar nyaman dibaca."
+                                    else "Preparing clean reading layout.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = p.inkMuted
                                 )
@@ -343,35 +339,10 @@ fun ArticleReaderSheet(
                 }
 
                 readerState.extracted != null -> {
-                    Markdown(
-                        content = readerState.extracted.markdownContent,
-                        colors = markdownColor(
-                            text = p.inkPrimary,
-                            codeBackground = p.paperElevated,
-                            dividerColor = p.rule
-                        ),
-                        typography = markdownTypography(
-                            h1 = MaterialTheme.typography.headlineLarge.copy(fontFamily = NewsreaderSerif),
-                            h2 = MaterialTheme.typography.headlineMedium.copy(fontFamily = NewsreaderSerif),
-                            h3 = MaterialTheme.typography.headlineSmall.copy(fontFamily = NewsreaderSerif),
-                            text = MaterialTheme.typography.bodyLarge.copy(
-                                fontFamily = PublicSans,
-                                fontSize = bodyFontSize,
-                                lineHeight = bodyLineHeight
-                            ),
-                            paragraph = MaterialTheme.typography.bodyLarge.copy(
-                                fontFamily = PublicSans,
-                                fontSize = bodyFontSize,
-                                lineHeight = bodyLineHeight
-                            ),
-                            quote = MaterialTheme.typography.bodyLarge.copy(
-                                fontFamily = NewsreaderSerif,
-                                fontStyle = FontStyle.Italic,
-                                fontSize = bodyFontSize,
-                                lineHeight = bodyLineHeight
-                            )
-                        ),
-                        modifier = Modifier.fillMaxWidth()
+                    CleanEditorialProse(
+                        rawText = readerState.extracted.markdownContent,
+                        bodyFontSize = bodyFontSize,
+                        bodyLineHeight = bodyLineHeight
                     )
 
                     Spacer(Modifier.height(6.dp))
@@ -387,12 +358,12 @@ fun ArticleReaderSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isId) "SUMBER · GDELT DOC 2.0" else "SOURCE · GDELT DOC 2.0",
+                                text = if (isId) "SUMBER ASLI" else "ORIGINAL SOURCE",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = p.inkMuted
                             )
                             Text(
-                                text = if (isId) "Baca artikel asli di ${article.domain}" else "Read original on ${article.domain}",
+                                text = if (isId) "Buka halaman asli di ${article.domain}" else "Read original on ${article.domain}",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = p.mastheadRed
                             )

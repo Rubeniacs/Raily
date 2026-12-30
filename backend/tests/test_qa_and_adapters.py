@@ -163,7 +163,7 @@ def test_prompt_injection_fence_escapes_closing_tags():
     assert "&lt;/UNTRUSTED_SOURCE_DOCUMENT&gt;" in rendered
 
 
-def test_sqlalchemy_models_match_all_12_migration_tables():
+def test_sqlalchemy_models_match_all_18_migration_tables():
     expected_tables = {
         "sources",
         "institutions",
@@ -177,6 +177,12 @@ def test_sqlalchemy_models_match_all_12_migration_tables():
         "evidences",
         "citations",
         "state_coverage",
+        "monitoring_questions",
+        "event_timeline_entries",
+        "company_projects",
+        "scientific_papers",
+        "briefing_items",
+        "user_research_notes",
     }
     assert set(Base.metadata.tables.keys()) == expected_tables
 

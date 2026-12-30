@@ -7,51 +7,51 @@ import com.example.domain.ObservationSeries
 
 enum class FeedSourceId(val label: String, val provider: String, val license: String, val baseUrl: String) {
     LIVE_EDITORIAL(
-        label = "Open News",
-        provider = "Open-Source News Wires (GDELT DOC 2.0, Global Voices CC-BY, Wikinews, Federal Register, Congress.gov, The Conversation CC-BY-ND, Wikimedia)",
-        license = "Open Data · CC-BY · Public Domain · No key",
-        baseUrl = "https://api.gdeltproject.org"
+        label = "Berita",
+        provider = "Global Voices, The Conversation, Federal Register, Congress.gov, Wikinews, Wikipedia",
+        license = "Arsip Berita & Dokumen Resmi",
+        baseUrl = "https://www.federalregister.gov"
     ),
     GDELT_NEWS(
-        label = "GDELT 2.0",
-        provider = "GDELT Project DOC 2.0 Global News API",
-        license = "Open Data · No key",
+        label = "Berita Global",
+        provider = "Indeks Berita Global",
+        license = "Pembaruan Berkala",
         baseUrl = "https://api.gdeltproject.org"
     ),
     FRANKFURTER_FX(
-        label = "FX (ECB)",
-        provider = "Frankfurter API (ECB reference rates)",
-        license = "Open source · MIT",
+        label = "Kurs (ECB)",
+        provider = "Kurs Referensi Bank Sentral Eropa",
+        license = "Data Kurs Harian",
         baseUrl = "https://api.frankfurter.app"
     ),
     WORLD_BANK(
-        label = "World Bank",
-        provider = "World Bank Open Data API v2",
-        license = "CC-BY 4.0",
+        label = "Bank Dunia",
+        provider = "Indikator Ekonomi Bank Dunia",
+        license = "Data Statistik Resmi",
         baseUrl = "https://api.worldbank.org/v2"
     ),
     USGS_QUAKES(
-        label = "USGS Quakes",
-        provider = "USGS Earthquake Hazards GeoJSON",
-        license = "Public Domain",
+        label = "Seismik USGS",
+        provider = "Pemantauan Gempa Bumi USGS",
+        license = "Data Resmi",
         baseUrl = "https://earthquake.usgs.gov"
     ),
     WIKIMEDIA(
-        label = "Wikimedia",
-        provider = "Wikimedia On This Day API",
-        license = "CC-BY-SA 4.0",
+        label = "Sejarah",
+        provider = "Almanak Sejarah Harian",
+        license = "Ensiklopedia Sejarah",
         baseUrl = "https://api.wikimedia.org"
     ),
     OPEN_LIBRARY(
-        label = "Open Library",
-        provider = "Internet Archive Open Library API",
-        license = "Open Data",
+        label = "Katalog Buku",
+        provider = "Arsip Katalog Buku Internasional",
+        license = "Katalog Bibliografi",
         baseUrl = "https://openlibrary.org"
     ),
     OPEN_METEO_WEATHER(
-        label = "Open-Meteo",
-        provider = "Open-Meteo Global Weather API",
-        license = "CC-BY 4.0 · No key",
+        label = "Arsip",
+        provider = "Tidak Aktif",
+        license = "Nonaktif",
         baseUrl = "https://api.open-meteo.com"
     )
 }

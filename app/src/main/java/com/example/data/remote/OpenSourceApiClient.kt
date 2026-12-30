@@ -402,7 +402,7 @@ object OpenSourceApiClient {
                 previousValueDisplay = prev?.let { "${formatWb(it.value, spec.unit)} (${it.label})" } ?: "—",
                 baselineLabel = peerNote ?: spec.baselineLabel,
                 interpretation = spec.interpretationHint,
-                methodology = "Official annual series fetched live from api.worldbank.org/v2 (CC-BY 4.0).",
+                methodology = "Data seri tahunan resmi dari Bank Dunia.",
                 points = points
             )
         }

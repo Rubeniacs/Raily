@@ -7,6 +7,7 @@ import com.example.data.catalog.IndicatorCatalog
 import com.example.data.catalog.PersonalCatalog
 import com.example.data.local.EditionHistoryEntity
 import com.example.data.local.MeridianDatabase
+import com.example.data.local.ResearchNoteEntity
 import com.example.data.remote.ExtractedReaderArticle
 import com.example.data.remote.FeedStatus
 import com.example.data.remote.LiveNewsArticle
@@ -33,6 +34,8 @@ import com.example.domain.MonitoringQuestion
 import com.example.domain.ObservationSeries
 import com.example.domain.ObservationStatus
 import com.example.domain.PrimaryTab
+import com.example.domain.V2BriefingItem
+import com.example.domain.V2DailyEdition
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -88,13 +91,17 @@ data class MeridianUiState(
     val liveQuestionIds: Set<Int> = emptySet(),
     val openLibrarySearch: OpenLibrarySearchState = OpenLibrarySearchState(),
     val articleReader: ArticleReaderUiState = ArticleReaderUiState(),
-    val syncedEditionHistory: List<EditionHistoryEntity> = emptyList()
+    val syncedEditionHistory: List<EditionHistoryEntity> = emptyList(),
+    val v2Edition: V2DailyEdition = V2DailyEdition(),
+    val isV2Loading: Boolean = false,
+    val inspectedV2Item: V2BriefingItem? = null,
+    val researchNotes: Map<String, ResearchNoteEntity> = emptyMap()
 ) {
     val activeAlertsCount: Int
         get() = alertEvaluations.sumOf { it.triggeredSignals.size }
 
     val isRefreshingFeeds: Boolean
-        get() = openSource.feedStates.values.any { it.status == FeedStatus.LOADING }
+        get() = isV2Loading || openSource.feedStates.values.any { it.status == FeedStatus.LOADING }
 
     val liveFeedCount: Int
         get() = openSource.feedStates.values.count { it.status == FeedStatus.LIVE || it.status == FeedStatus.CACHED }
@@ -140,7 +147,8 @@ private data class LocalUiFlags(
     val inspectedQuestionId: Int? = null,
     val showAlertSettings: Boolean = false,
     val showProfileSheet: Boolean = false,
-    val showSourcesSheet: Boolean = false
+    val showSourcesSheet: Boolean = false,
+    val inspectedV2Item: V2BriefingItem? = null
 )
 
 class MeridianViewModel(application: Application) : AndroidViewModel(application) {
@@ -182,19 +190,32 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
         arrayOf(flags, savedQuestions, savedBooks, rules, interestMap)
     }
 
+    private val v2StreamBundle = combine(
+        repository.v2Edition,
+        repository.v2Loading,
+        repository.researchNotes,
+        repository.editionHistory
+    ) { v2Ed, v2Load, notes, editionHist ->
+        arrayOf(v2Ed, v2Load, notes, editionHist)
+    }
+
     @Suppress("UNCHECKED_CAST")
     val uiState: StateFlow<MeridianUiState> = combine(
         combinedStateBase,
         repository.openSourceBundle,
         openLibState,
         readerState,
-        repository.editionHistory
-    ) { arr, bundle, openLib, reader, editionHist ->
+        v2StreamBundle
+    ) { arr, bundle, openLib, reader, v2Arr ->
         val flags = arr[0] as LocalUiFlags
         val savedQuestions = arr[1] as Set<Int>
         val savedBooks = arr[2] as Set<String>
         val rules = arr[3] as List<AlertRuleConfig>
         val interestMap = arr[4] as Map<String, Boolean>
+        val v2Ed = v2Arr[0] as V2DailyEdition
+        val v2Load = v2Arr[1] as Boolean
+        val notes = v2Arr[2] as Map<String, ResearchNoteEntity>
+        val editionHist = v2Arr[3] as List<EditionHistoryEntity>
 
         val resolvedInterests = PersonalCatalog.defaultInterests.map { topic ->
             topic.copy(enabled = interestMap[topic.id] ?: topic.enabled)
@@ -231,7 +252,11 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
             liveQuestionIds = liveIds,
             openLibrarySearch = openLib,
             articleReader = reader,
-            syncedEditionHistory = editionHist
+            syncedEditionHistory = editionHist,
+            v2Edition = v2Ed,
+            isV2Loading = v2Load,
+            inspectedV2Item = flags.inspectedV2Item,
+            researchNotes = notes
         )
     }.stateIn(
         scope = viewModelScope,
@@ -370,7 +395,7 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
                     baseline = "Monitoring threshold: M5.2+ Indonesia region",
                     occurredAt = sdf.format(Date(eq.timeMillis)),
                     whyItMatters = "Check BMKG tsunami/aftershock bulletins if near populated coastal areas.",
-                    source = "USGS Earthquake Hazards (Public Domain)",
+                    source = "USGS Earthquake Hazards",
                     confidencePct = 95,
                     severity = if (eq.magnitude >= 6.0) AlertSeverity.CRITICAL else AlertSeverity.HIGH
                 )
@@ -390,7 +415,7 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
                     baseline = "Monitoring threshold: M6.2+ global seismic alert",
                     occurredAt = sdf.format(Date(eq.timeMillis)),
                     whyItMatters = "Large shallow earthquakes can disrupt regional ports, power grids, and supply chains.",
-                    source = "USGS Earthquake Hazards (Public Domain)",
+                    source = "USGS Earthquake Hazards",
                     confidencePct = 95,
                     severity = AlertSeverity.HIGH
                 )
@@ -435,7 +460,7 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
                     baseline = "WMO weather code ${city.weatherCode} (Open-Meteo)",
                     occurredAt = city.observationTime,
                     whyItMatters = "Stay indoors and watch local weather advisories during lightning or heavy downpours.",
-                    source = "Open-Meteo Live Weather (CC-BY 4.0)",
+                    source = "USGS Earthquake Hazards",
                     confidencePct = 92,
                     severity = AlertSeverity.MODERATE
                 )
@@ -552,6 +577,20 @@ class MeridianViewModel(application: Application) : AndroidViewModel(application
 
     fun closeEditorialArticle() {
         uiFlags.value = uiFlags.value.copy(inspectedEditorialArticle = null)
+    }
+
+    fun openV2Item(item: V2BriefingItem) {
+        uiFlags.value = uiFlags.value.copy(inspectedV2Item = item)
+    }
+
+    fun closeV2Item() {
+        uiFlags.value = uiFlags.value.copy(inspectedV2Item = null)
+    }
+
+    fun saveResearchNote(itemId: String, noteText: String, linkedItemIds: List<String>) {
+        viewModelScope.launch {
+            repository.saveResearchNote(itemId, noteText, linkedItemIds)
+        }
     }
 
     fun toggleSavedEditorial(articleId: String) {

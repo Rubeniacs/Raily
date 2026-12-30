@@ -6,6 +6,7 @@ import com.example.data.local.ApiCacheEntity
 import com.example.data.local.EditionHistoryEntity
 import com.example.data.local.InterestPrefEntity
 import com.example.data.local.MeridianDao
+import com.example.data.local.ResearchNoteEntity
 import com.example.data.local.SavedBookEntity
 import com.example.data.local.SavedQuestionEntity
 import com.example.data.local.UserPrefEntity
@@ -14,6 +15,7 @@ import com.example.data.remote.ExtractedReaderArticle
 import com.example.data.remote.FeedSourceId
 import com.example.data.remote.FeedState
 import com.example.data.remote.FeedStatus
+import com.example.data.remote.IntelligenceV2Fetcher
 import com.example.data.remote.LiveEditorialFetcher
 import com.example.data.remote.LiveNewsArticle
 import com.example.data.remote.LiveOpenLibraryBook
@@ -24,6 +26,7 @@ import com.example.domain.AlertDomain
 import com.example.domain.AlertEngine
 import com.example.domain.AlertRuleConfig
 import com.example.domain.AlertSeverity
+import com.example.domain.V2DailyEdition
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -39,6 +42,16 @@ class MeridianRepository(private val dao: MeridianDao) {
 
     private val _openSourceBundle = MutableStateFlow(OpenSourceBundle())
     val openSourceBundle: StateFlow<OpenSourceBundle> = _openSourceBundle.asStateFlow()
+
+    private val _v2Edition = MutableStateFlow(V2DailyEdition())
+    val v2Edition: StateFlow<V2DailyEdition> = _v2Edition.asStateFlow()
+
+    private val _v2Loading = MutableStateFlow(false)
+    val v2Loading: StateFlow<Boolean> = _v2Loading.asStateFlow()
+
+    val researchNotes: Flow<Map<String, ResearchNoteEntity>> = dao.observeResearchNotes().map { list ->
+        list.associateBy { it.itemId }
+    }
 
     val alertRules: Flow<List<AlertRuleConfig>> = dao.observeAlertRules().map { entities ->
         if (entities.isEmpty()) {
@@ -78,7 +91,12 @@ class MeridianRepository(private val dao: MeridianDao) {
         var bundle = _openSourceBundle.value
         val states = bundle.feedStates.toMutableMap()
 
-        dao.getApiCache(FeedSourceId.LIVE_EDITORIAL.name)?.let { cached ->
+        dao.getApiCache("V2_INTELLIGENCE_FEED_V2")?.let { cached ->
+            runCatching { IntelligenceV2Fetcher.deserializeEdition(cached.rawJson) }
+                .onSuccess { restored -> _v2Edition.value = restored }
+        }
+
+        dao.getApiCache("LIVE_EDITORIAL_V2")?.let { cached ->
             runCatching { LiveEditorialFetcher.parseLiveEditorialBundle(cached.rawJson) }
                 .onSuccess { live ->
                     bundle = bundle.copy(
@@ -145,6 +163,7 @@ class MeridianRepository(private val dao: MeridianDao) {
     }
 
     suspend fun refreshAllOpenSourceFeeds() = coroutineScope {
+        _v2Loading.value = true
         val current = _openSourceBundle.value
         val loadingStates = current.feedStates.toMutableMap().apply {
             listOf(
@@ -161,6 +180,47 @@ class MeridianRepository(private val dao: MeridianDao) {
         _openSourceBundle.value = current.copy(feedStates = loadingStates)
 
         val now = System.currentTimeMillis()
+        val v2Job = async {
+            runCatching {
+                val backendBase = BuildConfig.RAILY_BACKEND_BASE_URL.trim()
+                val fromBackend = if (backendBase.startsWith("https://", ignoreCase = true)) {
+                    runCatching {
+                        IntelligenceV2Fetcher.fetchFromBackend(
+                            baseUrl = backendBase,
+                            bearerToken = BuildConfig.RAILY_BACKEND_TOKEN
+                        )
+                    }.getOrNull()
+                } else null
+
+                val edition = if (fromBackend != null && fromBackend.items.isNotEmpty()) {
+                    fromBackend
+                } else {
+                    IntelligenceV2Fetcher.fetchStandaloneV2Edition()
+                }
+                if (edition.items.isNotEmpty() || _v2Edition.value.items.isEmpty()) {
+                    _v2Edition.value = edition
+                    dao.upsertApiCache(
+                        ApiCacheEntity(
+                            sourceKey = "V2_INTELLIGENCE_FEED_V2",
+                            rawJson = IntelligenceV2Fetcher.serializeEdition(edition),
+                            fetchedAtMillis = now
+                        )
+                    )
+                    dao.upsertEditionHistory(
+                        EditionHistoryEntity(
+                            editionId = edition.editionId,
+                            dateLabel = edition.editionDateLabel,
+                            cycleLabel = edition.cycleLabel,
+                            articleCount = edition.selectedCount,
+                            suppressedCount = edition.suppressedDuplicates,
+                            sourceMode = if (fromBackend != null) "BACKEND" else "DIRECT",
+                            syncedAtMillis = now
+                        )
+                    )
+                }
+            }
+            _v2Loading.value = false
+        }
         val liveEditorialJob = async {
             runCatching {
                 val backendBase = BuildConfig.RAILY_BACKEND_BASE_URL.trim()
@@ -175,7 +235,7 @@ class MeridianRepository(private val dao: MeridianDao) {
 
                 if (backendResult != null && (backendResult.bundle.general.isNotEmpty() || backendResult.bundle.personal.isNotEmpty())) {
                     val serialized = LiveEditorialFetcher.serializeBundle(backendResult.bundle)
-                    dao.upsertApiCache(ApiCacheEntity(FeedSourceId.LIVE_EDITORIAL.name, serialized, now))
+                    dao.upsertApiCache(ApiCacheEntity("LIVE_EDITORIAL_V2", serialized, now))
                     dao.upsertEditionHistory(
                         EditionHistoryEntity(
                             editionId = backendResult.editionId,
@@ -191,7 +251,7 @@ class MeridianRepository(private val dao: MeridianDao) {
                 } else {
                     val raw = LiveEditorialFetcher.fetchLiveEditorialBundleJson()
                     val parsed = LiveEditorialFetcher.parseLiveEditorialBundle(raw)
-                    dao.upsertApiCache(ApiCacheEntity(FeedSourceId.LIVE_EDITORIAL.name, raw, now))
+                    dao.upsertApiCache(ApiCacheEntity("LIVE_EDITORIAL_V2", raw, now))
                     val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Jakarta"))
                     val hr = cal.get(java.util.Calendar.HOUR_OF_DAY)
                     val cycle = when {
@@ -259,6 +319,7 @@ class MeridianRepository(private val dao: MeridianDao) {
             }
         }
 
+        v2Job.await()
         val liveEditorialRes = liveEditorialJob.await()
         val gdeltRes = gdeltJob.await()
         val fxRes = fxJob.await()
@@ -447,5 +508,21 @@ class MeridianRepository(private val dao: MeridianDao) {
 
     suspend fun setUserPref(key: String, value: String) {
         dao.upsertUserPref(UserPrefEntity(prefKey = key, prefValue = value))
+    }
+
+    suspend fun saveResearchNote(itemId: String, noteText: String, linkedItemIds: List<String>) {
+        val cleaned = noteText.trim()
+        if (cleaned.isBlank() && linkedItemIds.isEmpty()) {
+            dao.deleteResearchNote(itemId)
+        } else {
+            dao.upsertResearchNote(
+                ResearchNoteEntity(
+                    itemId = itemId,
+                    noteText = cleaned,
+                    linkedItemIdsCsv = linkedItemIds.distinct().joinToString(","),
+                    updatedAtMillis = System.currentTimeMillis()
+                )
+            )
+        }
     }
 }
