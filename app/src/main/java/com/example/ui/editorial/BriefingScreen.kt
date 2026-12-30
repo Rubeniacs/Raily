@@ -1,5 +1,6 @@
 package com.example.ui.editorial
 
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material3.Button
@@ -43,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +62,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
@@ -70,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.data.remote.IntelligenceV2Fetcher
 import com.example.data.remote.LiveNewsArticle
 import com.example.domain.AppLanguage
 import com.example.domain.BriefingEnvironment
@@ -86,10 +91,10 @@ import com.example.ui.theme.PublicSans
 
 /**
  * Single-Page Continuous Scrolling Feed (IG-style vertical stream).
- * - One unified page only: no separate topic section dividers (Sports/Science/Tech/etc.),
- *   no multi-page tabs, and zero weird system/robot codes.
- * - Sits directly on top of the colliding two-color geometric wave-circle NewsprintBackdrop.
- * - Justified prose with first-line paragraph indent.
+ * - One unified page only: zero separate topic sections, zero bottom navigation tabs, zero weird jargon.
+ * - Authentic native language streams when switching `ID | EN`.
+ * - Automatic EditorialPosterCanvas fallback when any external image fails to load (zero blank boxes).
+ * - Pull-to-refresh gesture + single-tap unified full-article reader + native Share + Bookmark + Notes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,38 +118,41 @@ fun BriefingScreen(
     val lang = state.language
     val isId = lang == AppLanguage.ID
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
 
     var searchExpanded by remember { mutableStateOf(false) }
     var showSavedDrawer by remember { mutableStateOf(false) }
     val expandedCaptions = remember { mutableStateMapOf<String, Boolean>() }
 
-    // Combine primary curated items + secondary live open articles into one rich interleaved scroll feed
-    val allFeedItems = remember(
+    // Combine primary curated items + secondary live open articles without duplicate URLs
+    val allCombinedItems = remember(
         state.v2Edition.items,
         state.openSource.liveGeneralArticles,
-        state.openSource.livePersonalArticles,
-        lang
+        state.openSource.livePersonalArticles
     ) {
         val baseV2 = state.v2Edition.items
         val existingUrls = baseV2.map { it.sourceUrl.lowercase() }.toHashSet()
         val extraConverted = (state.openSource.liveGeneralArticles + state.openSource.livePersonalArticles)
             .filter { !it.sourceUrl.isNullOrBlank() && it.sourceUrl.lowercase() !in existingUrls }
             .map { art -> art.toFeedItem() }
+        baseV2 + extraConverted
+    }
 
-        val combined = baseV2 + extraConverted
-        // Prioritize natural Indonesian posts slightly earlier when ID is selected, while keeping global variety
-        if (isId) {
-            val idFirst = combined.filter { it.categoryCode in setOf("C", "D") || it.sourceName.contains("Indonesia", ignoreCase = true) }
-            val globalRest = combined.filterNot { it.categoryCode in setOf("C", "D") || it.sourceName.contains("Indonesia", ignoreCase = true) }
-            interleaveStreams(idFirst, globalRest)
-        } else {
-            combined
+    // Native language stream: ID shows Bahasa Indonesia posts; EN shows English posts
+    val languageMatchedItems = remember(allCombinedItems, lang) {
+        val targetLang = if (isId) "id" else "en"
+        val exactLang = allCombinedItems.filter {
+            it.contentLang.equals(targetLang, ignoreCase = true) ||
+                it.contentLang.equals("both", ignoreCase = true)
         }
+        if (exactLang.isNotEmpty()) exactLang else allCombinedItems
     }
 
     val query = state.searchQuery.trim()
-    val filteredStream = remember(allFeedItems, state.selectedCadence, query) {
-        allFeedItems.filter { item ->
+    val filteredStream = remember(languageMatchedItems, allCombinedItems, state.selectedCadence, query) {
+        // When actively searching by keyword, search across all items so user can find any global company/paper too
+        val pool = if (query.isNotBlank()) allCombinedItems else languageMatchedItems
+        pool.filter { item ->
             val cadenceMatch = state.selectedCadence == null || item.cadence == state.selectedCadence
             val queryMatch = query.isBlank() ||
                 item.headlineId.contains(query, ignoreCase = true) ||
@@ -156,17 +164,28 @@ fun BriefingScreen(
         }
     }
 
-    // Progressive infinite-style scroll window so scrolling down loads smoothly like IG
-    var visibleCount by remember(filteredStream.size, state.selectedCadence, query) {
+    var visibleCount by remember(filteredStream.size, state.selectedCadence, query, lang) {
         mutableIntStateOf(12.coerceAtMost(filteredStream.size.coerceAtLeast(12)))
     }
     val visibleItems = remember(filteredStream, visibleCount) {
         filteredStream.take(visibleCount)
     }
 
-    val savedPosts = remember(allFeedItems, state.savedEditorialIds, state.researchNotes) {
-        allFeedItems.filter {
+    val savedPosts = remember(allCombinedItems, state.savedEditorialIds, state.researchNotes) {
+        allCombinedItems.filter {
             state.savedEditorialIds.contains(it.id) || state.researchNotes.containsKey(it.id)
+        }
+    }
+
+    fun shareItem(item: V2BriefingItem) {
+        val shareText = "${item.headline(lang)}\n\n${item.sourceName}\n${item.sourceUrl}"
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, item.headline(lang))
+            putExtra(Intent.EXTRA_TEXT, shareText)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(sendIntent, null))
         }
     }
 
@@ -175,11 +194,11 @@ fun BriefingScreen(
             .fillMaxSize()
             .padding(top = contentPadding.calculateTopPadding())
     ) {
-        // CLEAN SINGLE-PAGE TOP HEADER (IG-inspired minimal bar over translucent paper)
+        // CLEAN SINGLE-PAGE TOP HEADER
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(p.paperElevated.copy(alpha = if (p.isDark) 0.86f else 0.82f))
+                .background(p.paperElevated.copy(alpha = if (p.isDark) 0.88f else 0.84f))
         ) {
             Row(
                 modifier = Modifier
@@ -217,18 +236,16 @@ fun BriefingScreen(
                         )
                     }
 
-                    Box {
-                        IconButton(
-                            onClick = { showSavedDrawer = true },
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (savedPosts.isNotEmpty()) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
-                                contentDescription = if (isId) "Tersimpan" else "Saved",
-                                tint = if (savedPosts.isNotEmpty()) p.mastheadRed else p.inkPrimary,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
+                    IconButton(
+                        onClick = { showSavedDrawer = true },
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (savedPosts.isNotEmpty()) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                            contentDescription = if (isId) "Tersimpan" else "Saved",
+                            tint = if (savedPosts.isNotEmpty()) p.mastheadRed else p.inkPrimary,
+                            modifier = Modifier.size(19.dp)
+                        )
                     }
 
                     IconButton(
@@ -257,7 +274,7 @@ fun BriefingScreen(
                 }
             }
 
-            // Minimal time filter row only (All / Daily / Monthly — ZERO topic sections!)
+            // Minimal Horizon Pills (All / Daily / Monthly — ZERO topic categories!)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -334,124 +351,112 @@ fun BriefingScreen(
             HairlineDivider()
         }
 
-        // UNIFIED CONTINUOUS VERTICAL FEED (IG-STYLE STREAM)
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding()
-                .testTag("briefing_list"),
-            contentPadding = PaddingValues(bottom = 32.dp)
+        // PULL-TO-REFRESH + UNIFIED CONTINUOUS VERTICAL FEED
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshingFeeds && visibleItems.isNotEmpty(),
+            onRefresh = onRefreshFeeds,
+            modifier = Modifier.fillMaxSize()
         ) {
-            if (visibleItems.isEmpty()) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 28.dp, vertical = 64.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (state.isRefreshingFeeds) {
-                            CircularProgressIndicator(
-                                color = p.mastheadRed,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Text(
-                                text = if (isId) "Memuat kiriman terbaru..." else "Loading latest stories...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = p.inkSecondary
-                            )
-                        } else {
-                            Text(
-                                text = if (isId) "Belum ada kiriman yang cocok" else "No matching stories yet",
-                                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = NewsreaderSerif),
-                                color = p.inkPrimary,
-                                textAlign = TextAlign.Center
-                            )
-                            Button(
-                                onClick = onRefreshFeeds,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = p.mastheadRed,
-                                    contentColor = Color.White
-                                ),
-                                shape = RoundedCornerShape(4.dp)
-                            ) {
-                                Text(
-                                    text = if (isId) "Muat Ulang" else "Reload Feed",
-                                    style = MaterialTheme.typography.labelLarge
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding()
+                    .testTag("briefing_list"),
+                contentPadding = PaddingValues(bottom = 32.dp)
+            ) {
+                if (visibleItems.isEmpty()) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 28.dp, vertical = 72.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (state.isRefreshingFeeds) {
+                                CircularProgressIndicator(
+                                    color = p.mastheadRed,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(28.dp)
                                 )
+                                Text(
+                                    text = if (isId) "Menyiapkan feed terbaru..." else "Preparing your latest feed...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = p.inkSecondary
+                                )
+                            } else {
+                                Text(
+                                    text = if (isId) "Belum ada kiriman yang cocok" else "No matching stories found",
+                                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = NewsreaderSerif),
+                                    color = p.inkPrimary,
+                                    textAlign = TextAlign.Center
+                                )
+                                Button(
+                                    onClick = onRefreshFeeds,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = p.mastheadRed,
+                                        contentColor = Color.White
+                                    ),
+                                    shape = RoundedCornerShape(4.dp)
+                                ) {
+                                    Text(
+                                        text = if (isId) "Muat Ulang" else "Reload Feed",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
                             }
                         }
                     }
-                }
-            } else {
-                itemsIndexed(visibleItems, key = { idx, it -> "${it.id}_$idx" }) { index, item ->
-                    // Auto-expand pagination smoothly as user nears bottom of current scroll window
-                    if (index >= visibleItems.size - 3 && visibleCount < filteredStream.size) {
-                        LaunchedEffect(visibleCount, filteredStream.size) {
-                            visibleCount = (visibleCount + 10).coerceAtMost(filteredStream.size)
+                } else {
+                    itemsIndexed(visibleItems, key = { idx, it -> "${it.id}_$idx" }) { index, item ->
+                        if (index >= visibleItems.size - 3 && visibleCount < filteredStream.size) {
+                            LaunchedEffect(visibleCount, filteredStream.size) {
+                                visibleCount = (visibleCount + 10).coerceAtMost(filteredStream.size)
+                            }
                         }
+
+                        val isExpanded = expandedCaptions[item.id] == true
+                        IgEditorialFeedPost(
+                            item = item,
+                            language = lang,
+                            postIndex = index,
+                            isSaved = state.savedEditorialIds.contains(item.id),
+                            hasNote = state.researchNotes[item.id]?.noteText?.isNotBlank() == true,
+                            isCaptionExpanded = isExpanded,
+                            onToggleExpandCaption = { expandedCaptions[item.id] = !isExpanded },
+                            onOpenPost = { onOpenV2Item(item) },
+                            onToggleSave = { onToggleSaveEditorial(item.id) },
+                            onShare = { shareItem(item) },
+                            onOpenSource = { runCatching { uriHandler.openUri(item.sourceUrl) } }
+                        )
                     }
 
-                    val isExpanded = expandedCaptions[item.id] == true
-                    IgEditorialFeedPost(
-                        item = item,
-                        language = lang,
-                        postIndex = index,
-                        isSaved = state.savedEditorialIds.contains(item.id),
-                        hasNote = state.researchNotes[item.id]?.noteText?.isNotBlank() == true,
-                        isCaptionExpanded = isExpanded,
-                        onToggleExpandCaption = { expandedCaptions[item.id] = !isExpanded },
-                        onOpenPost = { onOpenV2Item(item) },
-                        onToggleSave = { onToggleSaveEditorial(item.id) },
-                        onOpenSource = { runCatching { uriHandler.openUri(item.sourceUrl) } },
-                        onOpenFullReader = {
-                            onOpenLiveArticle(
-                                LiveNewsArticle(
-                                    id = item.id,
-                                    title = item.headline(lang),
-                                    url = item.sourceUrl,
-                                    domain = item.sourceName,
-                                    seenDateDisplay = item.publishedDate,
-                                    seenDateRaw = item.publishedDate,
-                                    imageUrl = item.imageUrl,
-                                    sourceCountry = "",
-                                    language = if (isId) "Indonesian" else "English",
-                                    isIndonesia = item.categoryCode in setOf("C", "D")
-                                )
-                            )
-                        }
-                    )
-                }
-
-                // Bottom refresh control after scrolling through the stream
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = onRefreshFeeds,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = p.inkPrimary,
-                                contentColor = p.paper
-                            ),
-                            shape = RoundedCornerShape(20.dp)
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Refresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = if (isId) "Muat Kiriman Baru" else "Load Fresh Stories",
-                                style = MaterialTheme.typography.labelLarge
-                            )
+                            Button(
+                                onClick = onRefreshFeeds,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = p.inkPrimary,
+                                    contentColor = p.paper
+                                ),
+                                shape = RoundedCornerShape(20.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (isId) "Segarkan Kiriman" else "Refresh Feed",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
                         }
                     }
                 }
@@ -459,7 +464,7 @@ fun BriefingScreen(
         }
     }
 
-    // Lightweight Saved Posts Bottom Sheet (keeps the entire app on ONE single page!)
+    // Saved Posts Bottom Sheet (single-page architecture)
     if (showSavedDrawer) {
         ModalBottomSheet(
             onDismissRequest = { showSavedDrawer = false },
@@ -489,7 +494,7 @@ fun BriefingScreen(
                 HairlineDivider()
                 if (savedPosts.isEmpty()) {
                     Text(
-                        text = if (isId) "Ketuk ikon markah pada kiriman mana saja untuk menyimpannya di sini."
+                        text = if (isId) "Ketuk ikon markah pada kiriman mana saja di feed untuk menyimpannya di sini."
                         else "Tap the bookmark icon on any post in your feed to save it here.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = p.inkSecondary,
@@ -503,6 +508,9 @@ fun BriefingScreen(
                     ) {
                         itemsIndexed(savedPosts, key = { _, it -> "saved_sheet_${it.id}" }) { _, saved ->
                             val note = state.researchNotes[saved.id]?.noteText
+                            val humanDate = remember(saved.publishedDate, lang) {
+                                IntelligenceV2Fetcher.formatHumanDate(saved.publishedDate, lang)
+                            }
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -514,7 +522,7 @@ fun BriefingScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "${saved.sourceName}  ·  ${saved.publishedDate}",
+                                    text = listOf(saved.sourceName, humanDate).filter { it.isNotBlank() }.joinToString("  ·  "),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = p.mastheadRed
                                 )
@@ -551,12 +559,14 @@ private fun IgEditorialFeedPost(
     onToggleExpandCaption: () -> Unit,
     onOpenPost: () -> Unit,
     onToggleSave: () -> Unit,
-    onOpenSource: () -> Unit,
-    onOpenFullReader: () -> Unit
+    onShare: () -> Unit,
+    onOpenSource: () -> Unit
 ) {
     val p = LocalRailyPaper.current
     val isId = language == AppLanguage.ID
-    val hasPhoto = !item.imageUrl.isNullOrBlank()
+    var imageFailed by remember(item.imageUrl) { mutableStateOf(false) }
+    val showPhoto = !item.imageUrl.isNullOrBlank() && !imageFailed
+
     val accent = when (postIndex % 4) {
         0 -> p.mastheadRed
         1 -> p.accentNavy
@@ -565,13 +575,24 @@ private fun IgEditorialFeedPost(
     }
 
     val cleanBadge = item.statusLabel(language).trim()
-    val bodyText = item.whatHappened(language).trim()
+    val humanDate = remember(item.publishedDate, language) {
+        IntelligenceV2Fetcher.formatHumanDate(item.publishedDate, language)
+    }
+
+    val paragraphs = remember(item.id, language) {
+        item.whatHappened(language)
+            .split(Regex("\\n{2,}"))
+            .map { it.trim() }
+            .filter { it.isNotBlank() && !it.equals(item.headline(language), ignoreCase = true) }
+    }
+    val previewLead = paragraphs.firstOrNull().orEmpty()
+    val hasMoreContent = paragraphs.size > 1 || previewLead.length > 210
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 10.dp)
-            .background(p.paperElevated.copy(alpha = if (p.isDark) 0.78f else 0.74f))
+            .background(p.paperElevated.copy(alpha = if (p.isDark) 0.80f else 0.76f))
     ) {
         // 1. IG-STYLE PUBLISHER HEADER ROW
         Row(
@@ -586,7 +607,6 @@ private fun IgEditorialFeedPost(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                // Editorial Publisher Monogram Avatar
                 Box(
                     modifier = Modifier
                         .size(34.dp)
@@ -610,11 +630,13 @@ private fun IgEditorialFeedPost(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = item.publishedDate,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = p.inkMuted
-                    )
+                    if (humanDate.isNotBlank()) {
+                        Text(
+                            text = humanDate,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.inkMuted
+                        )
+                    }
                 }
             }
 
@@ -630,15 +652,17 @@ private fun IgEditorialFeedPost(
             }
         }
 
-        // 2. VISUAL FRAME: Real Photo OR Editorial Poster Canvas (like FT / Economist IG posts)
-        if (hasPhoto) {
+        // 2. VISUAL FRAME: Real Photo (with automatic fallback on error!) OR Editorial Poster Canvas
+        if (showPhoto) {
             AsyncImage(
                 model = item.imageUrl,
                 contentDescription = item.headline(language),
                 contentScale = ContentScale.Crop,
+                onError = { imageFailed = true },
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(4f / 3f)
+                    .background(p.paperDeep)
                     .clickable(onClick = onOpenPost)
             )
         } else {
@@ -651,22 +675,22 @@ private fun IgEditorialFeedPost(
             )
         }
 
-        // 3. IG-STYLE ACTION ROW
+        // 3. IG-STYLE ACTION ROW (Read, Note, Share, Source + Bookmark)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = 10.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClick = onOpenFullReader)
+                        .clickable(onClick = onOpenPost)
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -675,7 +699,7 @@ private fun IgEditorialFeedPost(
                         imageVector = Icons.AutoMirrored.Outlined.Article,
                         contentDescription = null,
                         tint = p.inkPrimary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                     Text(
                         text = if (isId) "Baca" else "Read",
@@ -696,7 +720,7 @@ private fun IgEditorialFeedPost(
                         imageVector = Icons.Outlined.EditNote,
                         contentDescription = null,
                         tint = if (hasNote) p.accentWorld else p.inkPrimary,
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = if (isId) "Catatan" else "Note",
@@ -705,24 +729,27 @@ private fun IgEditorialFeedPost(
                     )
                 }
 
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClick = onOpenSource)
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                IconButton(
+                    onClick = onShare,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = if (isId) "Bagikan" else "Share",
+                        tint = p.inkPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = onOpenSource,
+                    modifier = Modifier.size(34.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                        contentDescription = null,
+                        contentDescription = if (isId) "Situs Asli" else "Original Site",
                         tint = p.inkSecondary,
                         modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = if (isId) "Sumber" else "Source",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = p.inkSecondary
                     )
                 }
             }
@@ -740,15 +767,15 @@ private fun IgEditorialFeedPost(
             }
         }
 
-        // 4. HEADLINE (when photo is used above) + JUSTIFIED INDENTED CAPTION PROSE
+        // 4. HEADLINE (when photo is shown above) + JUSTIFIED INDENTED PROSE
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onToggleExpandCaption)
+                .clickable(onClick = { if (hasMoreContent) onToggleExpandCaption() else onOpenPost() })
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (hasPhoto) {
+            if (showPhoto) {
                 Text(
                     text = item.headline(language),
                     style = MaterialTheme.typography.headlineSmall.copy(
@@ -760,32 +787,63 @@ private fun IgEditorialFeedPost(
                 )
             }
 
-            if (bodyText.isNotBlank() && !bodyText.equals(item.headline(language), ignoreCase = true)) {
-                Text(
-                    text = bodyText,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = PublicSans,
-                        fontSize = 14.5.sp,
-                        lineHeight = 22.sp,
-                        textAlign = TextAlign.Justify,
-                        textIndent = TextIndent(firstLine = 22.sp),
-                        lineBreak = LineBreak.Paragraph
-                    ),
-                    color = p.inkPrimary,
-                    maxLines = if (isCaptionExpanded) 30 else 4,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                if (bodyText.length > 210) {
+            if (paragraphs.isNotEmpty()) {
+                if (isCaptionExpanded) {
+                    paragraphs.take(6).forEach { para ->
+                        Text(
+                            text = para,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = PublicSans,
+                                fontSize = 14.5.sp,
+                                lineHeight = 22.sp,
+                                textAlign = TextAlign.Justify,
+                                textIndent = TextIndent(firstLine = 22.sp),
+                                lineBreak = LineBreak.Paragraph
+                            ),
+                            color = p.inkPrimary
+                        )
+                    }
+                } else {
                     Text(
-                        text = if (isCaptionExpanded) {
-                            if (isId) "Lebih sedikit" else "Show less"
-                        } else {
-                            if (isId) "Selengkapnya..." else "more..."
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = p.inkMuted
+                        text = previewLead,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = PublicSans,
+                            fontSize = 14.5.sp,
+                            lineHeight = 22.sp,
+                            textAlign = TextAlign.Justify,
+                            textIndent = TextIndent(firstLine = 22.sp),
+                            lineBreak = LineBreak.Paragraph
+                        ),
+                        color = p.inkPrimary,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+
+                if (hasMoreContent) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isCaptionExpanded) {
+                                if (isId) "Ringkas" else "Show less"
+                            } else {
+                                if (isId) "Selengkapnya..." else "more..."
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = p.inkMuted
+                        )
+                        if (isCaptionExpanded) {
+                            Text(
+                                text = if (isId) "Buka layar baca penuh →" else "Open full reader →",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = p.mastheadRed,
+                                modifier = Modifier.clickable(onClick = onOpenPost)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -803,8 +861,8 @@ private fun EditorialPosterCanvas(
     onClick: () -> Unit
 ) {
     val p = LocalRailyPaper.current
-    val bgTop = if (isDark) p.invertedBg else p.paperDeep.copy(alpha = 0.72f)
-    val bgBottom = if (isDark) p.invertedSurface else p.paperElevated.copy(alpha = 0.92f)
+    val bgTop = if (isDark) p.invertedBg else p.paperDeep.copy(alpha = 0.74f)
+    val bgBottom = if (isDark) p.invertedSurface else p.paperElevated.copy(alpha = 0.94f)
     val textInk = if (isDark) p.invertedInk else p.inkPrimary
 
     Box(
@@ -849,22 +907,10 @@ private fun publisherInitials(name: String): String {
     }
 }
 
-private fun <T> interleaveStreams(primary: List<T>, secondary: List<T>): List<T> {
-    if (primary.isEmpty()) return secondary
-    if (secondary.isEmpty()) return primary
-    val out = ArrayList<T>(primary.size + secondary.size)
-    var i = 0
-    var j = 0
-    while (i < primary.size || j < secondary.size) {
-        if (i < primary.size) out.add(primary[i++])
-        if (j < secondary.size) out.add(secondary[j++])
-        if (j < secondary.size) out.add(secondary[j++])
-    }
-    return out
-}
-
 private fun EditorialArticle.toFeedItem(): V2BriefingItem {
     val url = sourceUrl ?: "https://github.com/Rubeniacs/Raily"
+    val fullBody = bodyMarkdownId.takeIf { it.length > leadSummaryId.length } ?: leadSummaryId.ifBlank { subheadlineId }
+    val fullBodyEn = bodyMarkdownEn.takeIf { it.length > leadSummaryEn.length } ?: leadSummaryEn.ifBlank { subheadlineEn }
     return V2BriefingItem(
         id = id,
         questionCode = "Q001",
@@ -879,8 +925,8 @@ private fun EditorialArticle.toFeedItem(): V2BriefingItem {
         changeType = "NEW_DEVELOPMENT",
         headlineId = headlineId,
         headlineEn = headlineEn,
-        whatHappenedId = leadSummaryId.ifBlank { subheadlineId },
-        whatHappenedEn = leadSummaryEn.ifBlank { subheadlineEn },
+        whatHappenedId = fullBody,
+        whatHappenedEn = fullBodyEn,
         whatChangedId = institutionBadge,
         whatChangedEn = institutionBadge,
         whyItMattersId = "",
@@ -896,6 +942,7 @@ private fun EditorialArticle.toFeedItem(): V2BriefingItem {
         statusLabelEn = "",
         relevanceScore = 75,
         cadence = cadence,
+        contentLang = languageTag,
         imageUrl = imageUrl
     )
 }

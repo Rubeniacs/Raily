@@ -209,7 +209,8 @@ fun ArticleReaderSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val bylineText = readerState.extracted?.byline ?: "${article.domain} · ${article.sourceCountry}"
+                    val bylineText = readerState.extracted?.byline
+                        ?: listOf(article.domain, article.sourceCountry).filter { it.isNotBlank() }.joinToString(" · ")
                     Text(
                         text = bylineText,
                         style = MaterialTheme.typography.labelMedium,
@@ -304,9 +305,9 @@ fun ArticleReaderSheet(
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = if (isId) {
-                                "Situs penerbit membatasi mode baca otomatis (${readerState.error}). Kamu bisa membuka artikel lengkap langsung di ${article.domain}."
+                                "Situs penerbit membatasi mode baca otomatis. Anda dapat membaca artikel lengkap langsung di ${article.domain}."
                             } else {
-                                "This publisher restricts automated reader extraction (${readerState.error}). You can open the full dispatch directly on ${article.domain}."
+                                "This publisher restricts automated reader view. You can open the full article directly on ${article.domain}."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = p.inkSecondary

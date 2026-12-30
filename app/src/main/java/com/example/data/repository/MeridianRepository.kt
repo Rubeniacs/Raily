@@ -91,7 +91,7 @@ class MeridianRepository(private val dao: MeridianDao) {
         var bundle = _openSourceBundle.value
         val states = bundle.feedStates.toMutableMap()
 
-        dao.getApiCache("V2_INTELLIGENCE_FEED_V2")?.let { cached ->
+        dao.getApiCache("V2_INTELLIGENCE_FEED_V3")?.let { cached ->
             runCatching { IntelligenceV2Fetcher.deserializeEdition(cached.rawJson) }
                 .onSuccess { restored -> _v2Edition.value = restored }
         }
@@ -201,7 +201,7 @@ class MeridianRepository(private val dao: MeridianDao) {
                     _v2Edition.value = edition
                     dao.upsertApiCache(
                         ApiCacheEntity(
-                            sourceKey = "V2_INTELLIGENCE_FEED_V2",
+                            sourceKey = "V2_INTELLIGENCE_FEED_V3",
                             rawJson = IntelligenceV2Fetcher.serializeEdition(edition),
                             fetchedAtMillis = now
                         )

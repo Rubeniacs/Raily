@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Android-Kotlin%20%2B%20Jetpack%20Compose-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android Kotlin Jetpack Compose" />
   <img src="https://img.shields.io/badge/Backend-Python%20FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="Python FastAPI" />
   <img src="https://img.shields.io/badge/Database-PostgreSQL%2016%20%2B%20Room%20v5-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16 and Room v5" />
-  <img src="https://img.shields.io/badge/Tests-38%2F38%20Passing-266B4B?style=flat-square" alt="38 of 38 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-39%2F39%20Passing-266B4B?style=flat-square" alt="39 of 39 Tests Passing" />
   <img src="https://img.shields.io/badge/Bahasa-ID%20%7C%20EN-C82E29?style=flat-square" alt="Bilingual ID EN" />
 </p>
 
@@ -149,5 +149,5 @@ Untuk menyambungkan APK ke server backend pribadi Anda saat kompilasi rilis:
 | Lapisan | Cakupan Pengujian | Status |
 | :--- | :--- | :--- |
 | **Back-End (`pytest -v`)** | 18 tabel SQLAlchemy, Alembic `0001→0003`, registri 150 pertanyaan, *change detection* & deduplikasi, klasifikasi sains/teknologi, QA Gate, Bearer auth, & rate limiter | **17 / 17 PASSED** |
-| **Android (`testDebugUnitTest`)** | Kurasi & interleaving *feed*, sanitasi HTML/kode/lisensi, parser sumber terbuka, serialisasi JSON cache offline, & skema Room v5 | **21 / 21 PASSED** |
+| **Android (`testDebugUnitTest`)** | Kurasi & interleaving *feed* `ID | EN`, ekstraksi multi-paragraf, format tanggal natural, sanitasi HTML/kode/lisensi, serialisasi JSON cache offline, & skema Room v5 | **22 / 22 PASSED** |
 | **CI/CD & Rilis Otomatis** | `.github/workflows/ci-full.yml` (hygiene + Backend + Android) & `.github/workflows/android-release.yml` (publikasi `raily.apk`) | **Aktif di `main`** |

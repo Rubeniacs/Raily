@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.data.remote.IntelligenceV2Fetcher
+import com.example.domain.AppLanguage
 import com.example.domain.BriefingSection
 import com.example.domain.CompanyProjectDossier
 import com.example.domain.EditorialTier
@@ -81,6 +82,29 @@ class IntelligenceV2Test {
         val restored = IntelligenceV2Fetcher.deserializeEdition(json)
         assertEquals(edition.selectedCount, restored.selectedCount)
         assertEquals(edition.items.first().questionCode, restored.items.first().questionCode)
+        assertEquals("id", restored.items.first { it.id == "id_1" }.contentLang)
+    }
+
+    @Test
+    fun multiParagraphExtractorAndHumanDatesPreserveCleanReadingFormat() {
+        val html = """
+            <div>
+              <p>Paragraf pertama menjelaskan kebijakan fiskal dan dampaknya terhadap belanja publik daerah secara mendalam.</p>
+              <figure><img src="https://counter.theconversation.com/pixel.png" /><figcaption>Caption</figcaption></figure>
+              <p>Paragraf kedua menguraikan mekanisme alokasi anggaran serta implikasi jangka panjang bagi produktivitas ekonomi nasional.</p>
+              <p>Baca juga: tautan promosi</p>
+            </div>
+        """.trimIndent()
+        val prose = IntelligenceV2Fetcher.extractCleanParagraphProse(html)
+        assertTrue(prose.contains("\n\n"))
+        assertTrue(prose.contains("Paragraf pertama"))
+        assertTrue(prose.contains("Paragraf kedua"))
+        assertFalse(prose.contains("Baca juga"))
+
+        val idDate = IntelligenceV2Fetcher.formatHumanDate("2026-08-17", AppLanguage.ID)
+        val enDate = IntelligenceV2Fetcher.formatHumanDate("2026-08-17", AppLanguage.EN)
+        assertTrue(idDate.contains("2026"))
+        assertTrue(enDate.contains("2026") && enDate.contains(","))
     }
 
     private fun sampleItem(id: String, qCode: String, cat: String, url: String, score: Int): V2BriefingItem {
@@ -114,6 +138,7 @@ class IntelligenceV2Test {
             statusLabelId = "Terkonfirmasi",
             statusLabelEn = "Confirmed",
             relevanceScore = score,
+            contentLang = if (id == "id_1") "id" else "en",
             scientificDossier = if (cat == "H") ScientificDossier(
                 authors = "A. Researcher",
                 institutionLab = "CERN",

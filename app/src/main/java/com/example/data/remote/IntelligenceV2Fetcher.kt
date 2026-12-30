@@ -1,5 +1,6 @@
 package com.example.data.remote
 
+import com.example.domain.AppLanguage
 import com.example.domain.BriefingSection
 import com.example.domain.CadenceFilter
 import com.example.domain.CompanyProjectDossier
@@ -29,10 +30,9 @@ import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 /**
- * Curates a continuous, clean, interleaved vertical intelligence feed across government,
- * economics, scientific research, and technology engineering — using the 150-question relevance
- * engine silently under the hood while outputting pure, natural editorial prose (zero robot codes,
- * zero HTML/shortcode/markup leaks, zero licensing boilerplate).
+ * Curates a rich, interleaved, single-page scrolling editorial feed with authentic
+ * Bahasa Indonesia (`contentLang = "id"`) and English (`contentLang = "en"`) streams,
+ * multi-paragraph clean prose extraction, automatic image discovery, and human-friendly dates.
  */
 object IntelligenceV2Fetcher {
 
@@ -94,18 +94,7 @@ object IntelligenceV2Fetcher {
     suspend fun fetchStandaloneV2Edition(): V2DailyEdition = withContext(Dispatchers.IO) {
         val todayIso = todayIsoDate()
         val rawCandidates = coroutineScope {
-            val gvIdJob = async {
-                runCatching {
-                    fetchGenericRssCandidates(
-                        url = "https://id.globalvoices.org/feed/",
-                        sourceName = "Global Voices Indonesia",
-                        categoryHint = "C",
-                        defaultSection = BriefingSection.WORLD_TODAY,
-                        todayIso = todayIso,
-                        limit = 8
-                    )
-                }.getOrDefault(emptyList())
-            }
+            // --- BAHASA INDONESIA NATIVE STREAM ---
             val convIdJob = async {
                 runCatching {
                     fetchAtomCandidates(
@@ -114,11 +103,49 @@ object IntelligenceV2Fetcher {
                         categoryHint = "D",
                         defaultSection = BriefingSection.RESEARCH_DESK,
                         todayIso = todayIso,
+                        contentLang = "id",
                         cadence = CadenceFilter.MONTHLY,
+                        limit = 16
+                    )
+                }.getOrDefault(emptyList())
+            }
+            val gvIdJob = async {
+                runCatching {
+                    fetchGenericRssCandidates(
+                        url = "https://id.globalvoices.org/feed/",
+                        sourceName = "Global Voices Indonesia",
+                        categoryHint = "C",
+                        defaultSection = BriefingSection.WORLD_TODAY,
+                        todayIso = todayIso,
+                        contentLang = "id",
+                        limit = 12
+                    )
+                }.getOrDefault(emptyList())
+            }
+            val wikinewsIdJob = async {
+                runCatching {
+                    fetchGenericRssCandidates(
+                        url = "https://id.wikinews.org/w/index.php?title=Istimewa:Umpan_berita&feed=rss&categories=Diterbitkan&namespace=0&count=12&ordermethod=categoryadd",
+                        sourceName = "Wikinews Indonesia",
+                        categoryHint = "C",
+                        defaultSection = BriefingSection.WORLD_TODAY,
+                        todayIso = todayIso,
+                        contentLang = "id",
                         limit = 8
                     )
                 }.getOrDefault(emptyList())
             }
+            val openAlexIdJob = async {
+                runCatching {
+                    fetchOpenAlexCandidates(
+                        todayIso = todayIso,
+                        queryUrl = "https://api.openalex.org/works?filter=is_oa:true,language:id,type:article&sort=publication_date:desc&per-page=6",
+                        contentLang = "id"
+                    )
+                }.getOrDefault(emptyList())
+            }
+
+            // --- ENGLISH NATIVE STREAM ---
             val convGlobalJob = async {
                 runCatching {
                     fetchAtomCandidates(
@@ -127,8 +154,9 @@ object IntelligenceV2Fetcher {
                         categoryHint = "F",
                         defaultSection = BriefingSection.GLOBAL_DEV,
                         todayIso = todayIso,
+                        contentLang = "en",
                         cadence = CadenceFilter.MONTHLY,
-                        limit = 6
+                        limit = 8
                     )
                 }.getOrDefault(emptyList())
             }
@@ -142,6 +170,7 @@ object IntelligenceV2Fetcher {
                         categoryHint = "B",
                         defaultSection = BriefingSection.ECONOMY_CAPITAL,
                         todayIso = todayIso,
+                        contentLang = "en",
                         limit = 4
                     )
                 }.getOrDefault(emptyList())
@@ -154,12 +183,21 @@ object IntelligenceV2Fetcher {
                         categoryHint = "F",
                         defaultSection = BriefingSection.GLOBAL_DEV,
                         todayIso = todayIso,
+                        contentLang = "en",
                         limit = 4
                     )
                 }.getOrDefault(emptyList())
             }
             val arxivJob = async { runCatching { fetchArxivCandidates(todayIso) }.getOrDefault(emptyList()) }
-            val openAlexJob = async { runCatching { fetchOpenAlexCandidates(todayIso) }.getOrDefault(emptyList()) }
+            val openAlexEnJob = async {
+                runCatching {
+                    fetchOpenAlexCandidates(
+                        todayIso = todayIso,
+                        queryUrl = "https://api.openalex.org/works?filter=is_oa:true,type:article&search=institutional+economics+OR+public+finance+OR+semiconductor+OR+neuroscience&sort=publication_date:desc&per-page=6",
+                        contentLang = "en"
+                    )
+                }.getOrDefault(emptyList())
+            }
             val techJob = async { runCatching { fetchTechCompanyCandidates(todayIso) }.getOrDefault(emptyList()) }
             val gvGlobalJob = async {
                 runCatching {
@@ -169,11 +207,12 @@ object IntelligenceV2Fetcher {
                         categoryHint = "F",
                         defaultSection = BriefingSection.GLOBAL_DEV,
                         todayIso = todayIso,
-                        limit = 6
+                        contentLang = "en",
+                        limit = 8
                     )
                 }.getOrDefault(emptyList())
             }
-            val wikinewsJob = async {
+            val wikinewsEnJob = async {
                 runCatching {
                     fetchGenericRssCandidates(
                         url = "https://en.wikinews.org/w/index.php?title=Special:NewsFeed&feed=rss&categories=Published&namespace=0&count=8&ordermethod=categoryadd",
@@ -181,36 +220,39 @@ object IntelligenceV2Fetcher {
                         categoryHint = "F",
                         defaultSection = BriefingSection.GLOBAL_DEV,
                         todayIso = todayIso,
+                        contentLang = "en",
                         limit = 5
                     )
                 }.getOrDefault(emptyList())
             }
 
-            gvIdJob.await() +
-                convIdJob.await() +
+            convIdJob.await() +
+                gvIdJob.await() +
+                wikinewsIdJob.await() +
+                openAlexIdJob.await() +
                 techJob.await() +
                 arxivJob.await() +
-                openAlexJob.await() +
+                openAlexEnJob.await() +
                 fedRegJob.await() +
                 congressJob.await() +
                 fedReserveJob.await() +
                 wtoJob.await() +
                 convGlobalJob.await() +
                 gvGlobalJob.await() +
-                wikinewsJob.await()
+                wikinewsEnJob.await()
         }
 
-        buildCuratedEdition(rawCandidates, todayIso, maxItems = 48)
+        buildCuratedEdition(rawCandidates, todayIso, maxItems = 80)
     }
 
     /**
-     * Deduplicates, filters out noise/VOC/gossip, and interleaves diverse sources so the single
-     * scrolling feed feels fresh and varied rather than grouping 8 posts from the same publisher.
+     * Deduplicates, filters out noise/VOC/gossip, and interleaves diverse publishers so both
+     * the Indonesian stream and English stream scroll smoothly with rich publisher variety.
      */
     fun buildCuratedEdition(
         candidates: List<V2BriefingItem>,
         todayIso: String = todayIsoDate(),
-        maxItems: Int = 48
+        maxItems: Int = 80
     ): V2DailyEdition {
         val seenUrls = mutableSetOf<String>()
         val seenTitles = mutableSetOf<String>()
@@ -225,7 +267,7 @@ object IntelligenceV2Fetcher {
                 continue
             }
             val checkBlob = "${item.headlineEn} ${item.whatHappenedEn}".lowercase()
-            if (listOf("voc ", "dutch east india", "celebrity", "gossip", "horoscope").any { checkBlob.contains(it) }) {
+            if (listOf("voc ", "dutch east india", "celebrity", "gossip", "horoscope", "halaman utama", "main page").any { checkBlob.contains(it) }) {
                 continue
             }
             seenUrls.add(normUrl)
@@ -233,7 +275,7 @@ object IntelligenceV2Fetcher {
             unique.add(item)
         }
 
-        // Round-robin interleaving across publishers so consecutive scroll items feel organic and varied
+        // Round-robin interleaving across publishers so consecutive scroll items never bunch up
         val byPublisher = unique.groupBy { it.sourceName }.mapValues { it.value.toMutableList() }
         val interleaved = mutableListOf<V2BriefingItem>()
         var addedInPass = true
@@ -259,11 +301,7 @@ object IntelligenceV2Fetcher {
             .toSet()
 
         val finalItems = interleaved.map { item ->
-            if (item.id in mustKnowIds) {
-                item.copy(tier = EditorialTier.MUST_KNOW)
-            } else {
-                item
-            }
+            if (item.id in mustKnowIds) item.copy(tier = EditorialTier.MUST_KNOW) else item
         }
 
         return V2DailyEdition(
@@ -277,22 +315,76 @@ object IntelligenceV2Fetcher {
         )
     }
 
+    /**
+     * Extracts clean multi-paragraph prose from rich HTML RSS/Atom payloads (`<content>`,
+     * `<content:encoded>`, `<description>`), preserving natural paragraph breaks (`\n\n`)
+     * while stripping tracking pixels, captions, shortcodes, and boilerplate.
+     */
+    fun extractCleanParagraphProse(rawHtml: String, maxChars: Int = 4200): String {
+        if (rawHtml.isBlank()) return ""
+        if (!rawHtml.contains("<p", ignoreCase = true) && !rawHtml.contains("<br", ignoreCase = true)) {
+            return sanitizeClean(rawHtml).take(maxChars)
+        }
+        val doc = Jsoup.parse(rawHtml)
+        doc.select("script, style, figure, figcaption, aside, nav, footer, form, iframe, table").remove()
+        val paras = doc.select("p")
+            .map { sanitizeClean(it.text()) }
+            .filter { p ->
+                p.length >= 35 &&
+                    !p.startsWith("Baca juga", ignoreCase = true) &&
+                    !p.startsWith("Read more", ignoreCase = true) &&
+                    !p.startsWith("Artikel ini", ignoreCase = true) &&
+                    !p.contains("theconversation.com/republishing", ignoreCase = true)
+            }
+        if (paras.isEmpty()) {
+            return sanitizeClean(doc.text()).take(maxChars)
+        }
+        val sb = StringBuilder()
+        for (p in paras) {
+            if (sb.length + p.length > maxChars) break
+            if (sb.isNotEmpty()) sb.append("\n\n")
+            sb.append(p)
+        }
+        return sb.toString().ifBlank { sanitizeClean(doc.text()).take(maxChars) }
+    }
+
     private fun extractImageFromEntry(el: Element, rawHtmlFallback: String = ""): String? {
         val mediaUrl = el.selectFirst("media|content[url], media|thumbnail[url], enclosure[url]")
             ?.attr("url")
             ?.trim()
-            ?.takeIf { it.startsWith("https://") && !it.endsWith(".mp3") && !it.endsWith(".pdf") }
+            ?.takeIf { isUsableImageUrl(it) }
         if (mediaUrl != null) return mediaUrl
 
         if (rawHtmlFallback.contains("<img", ignoreCase = true)) {
-            val imgSrc = Jsoup.parse(rawHtmlFallback)
-                .selectFirst("img[src]")
-                ?.attr("src")
-                ?.trim()
-                ?.takeIf { it.startsWith("https://") && !it.contains("pixel") && !it.contains("avatar") && !it.contains("1x1") }
-            if (imgSrc != null) return imgSrc
+            val imgs = Jsoup.parse(rawHtmlFallback).select("img[src]")
+            for (img in imgs) {
+                val src = img.attr("src").trim()
+                val w = img.attr("width").toIntOrNull() ?: 999
+                val h = img.attr("height").toIntOrNull() ?: 999
+                if (w >= 120 && h >= 120 && isUsableImageUrl(src)) {
+                    return src
+                }
+            }
         }
         return null
+    }
+
+    private fun isUsableImageUrl(url: String): Boolean {
+        val lower = url.lowercase()
+        if (!lower.startsWith("https://")) return false
+        if (lower.endsWith(".mp3") || lower.endsWith(".pdf") || lower.endsWith(".svg") || lower.endsWith(".gif")) return false
+        val blockedFragments = listOf(
+            "counter.theconversation.com",
+            "pixel",
+            "1x1",
+            "avatar",
+            "gravatar",
+            "emoji",
+            "feedburner",
+            "doubleclick",
+            "analytics"
+        )
+        return blockedFragments.none { lower.contains(it) }
     }
 
     private fun fetchCongressCandidates(todayIso: String): List<V2BriefingItem> {
@@ -301,12 +393,12 @@ object IntelligenceV2Fetcher {
         return doc.select("item").take(5).mapNotNull { item ->
             val title = sanitizeClean(item.selectFirst("title")?.text().orEmpty())
             val link = item.selectFirst("link")?.text()?.trim().orEmpty()
-            val desc = sanitizeClean(item.selectFirst("description")?.text().orEmpty())
+            val desc = extractCleanParagraphProse(item.selectFirst("description")?.text().orEmpty())
             val pub = parseDateToIso(item.selectFirst("pubDate")?.text().orEmpty(), todayIso)
             if (title.isBlank() || !link.startsWith("https://")) return@mapNotNull null
             buildNaturalItem(
                 title = title,
-                bodyId = desc.ifBlank { "Rancangan undang-undang yang sedang aktif ditinjau di Kongres Amerika Serikat." },
+                bodyId = desc.ifBlank { "Active legislative measure currently under consideration in the United States Congress." },
                 bodyEn = desc.ifBlank { "Active legislative measure currently under consideration in the United States Congress." },
                 sourceName = "US Congress",
                 sourceUrl = link,
@@ -316,7 +408,8 @@ object IntelligenceV2Fetcher {
                 verification = VerificationStatus.PROPOSED,
                 statusId = "Legislasi",
                 statusEn = "Legislation",
-                baseScore = 84
+                baseScore = 84,
+                contentLang = "en"
             )
         }
     }
@@ -339,7 +432,7 @@ object IntelligenceV2Fetcher {
             out.add(
                 buildNaturalItem(
                     title = title,
-                    bodyId = abstractText.ifBlank { "Dokumen kebijakan resmi yang diterbitkan oleh $agency di Federal Register." },
+                    bodyId = abstractText.ifBlank { "Official policy document published by $agency in the Federal Register." },
                     bodyEn = abstractText.ifBlank { "Official policy document published by $agency in the Federal Register." },
                     sourceName = agency,
                     sourceUrl = url,
@@ -349,7 +442,8 @@ object IntelligenceV2Fetcher {
                     verification = if (isFinal) VerificationStatus.CONFIRMED else VerificationStatus.PROPOSED,
                     statusId = if (isFinal) "Kebijakan Resmi" else "Usulan Regulasi",
                     statusEn = if (isFinal) "Official Rule" else "Proposed Rule",
-                    baseScore = if (isFinal) 86 else 78
+                    baseScore = if (isFinal) 86 else 78,
+                    contentLang = "en"
                 )
             )
         }
@@ -388,12 +482,12 @@ object IntelligenceV2Fetcher {
                 headlineEn = title,
                 whatHappenedId = summary,
                 whatHappenedEn = summary,
-                whatChangedId = "Ditulis oleh $authors.",
-                whatChangedEn = "Authored by $authors.",
-                whyItMattersId = "Naskah riset awal (preprint) yang menyajikan bukti eksperimental atau model teoretis baru.",
-                whyItMattersEn = "Early research manuscript (preprint) presenting new experimental evidence or theoretical modeling.",
-                mechanismId = "Sebagai naskah preprint, temuan ini belum melalui peninjauan sejawat (peer-review) dan memerlukan replikasi independen.",
-                mechanismEn = "As a preprint manuscript, these findings have not yet undergone formal peer review and await independent replication.",
+                whatChangedId = authors,
+                whatChangedEn = authors,
+                whyItMattersId = "Early research manuscript (preprint) by $authors. Not yet peer-reviewed.",
+                whyItMattersEn = "Early research manuscript (preprint) by $authors. Not yet peer-reviewed.",
+                mechanismId = "",
+                mechanismEn = "",
                 actors = listOf(authors, "arXiv"),
                 sourceName = "arXiv Research",
                 sourceUrl = url,
@@ -402,31 +496,34 @@ object IntelligenceV2Fetcher {
                 statusLabelId = "Riset Awal",
                 statusLabelEn = "Preprint",
                 relevanceScore = (77 + (matchScore * 2).toInt()).coerceAtMost(93),
+                contentLang = "en",
                 scientificDossier = ScientificDossier(
                     authors = authors,
                     institutionLab = "arXiv",
                     publishedDate = pub,
-                    methodologyId = "Dijelaskan lengkap pada naskah ilmiah asli.",
-                    methodologyEn = "Documented in full in the original manuscript.",
+                    methodologyId = "Original scientific manuscript.",
+                    methodologyEn = "Original scientific manuscript.",
                     evidenceId = summary.take(500),
                     evidenceEn = summary.take(500),
                     isPeerReviewed = false,
                     isReplicated = false,
                     verificationTier = "PREPRINT",
-                    limitationsId = "Belum melalui proses peer-review jurnal.",
+                    limitationsId = "Not yet peer-reviewed.",
                     limitationsEn = "Not yet peer-reviewed.",
-                    implicationsId = "Membuka arah pengujian ilmiah dan pengembangan lanjutan.",
-                    implicationsEn = "Opens pathways for follow-up scientific validation and research.",
+                    implicationsId = "Open-access scientific research.",
+                    implicationsEn = "Open-access scientific research.",
                     paperUrl = url
                 )
             )
         }
     }
 
-    private fun fetchOpenAlexCandidates(todayIso: String): List<V2BriefingItem> {
-        val raw = fetchHttpsText(
-            "https://api.openalex.org/works?filter=is_oa:true,type:article&search=institutional+economics+OR+public+finance+OR+semiconductor+OR+neuroscience&sort=publication_date:desc&per-page=5"
-        )
+    private fun fetchOpenAlexCandidates(
+        todayIso: String,
+        queryUrl: String,
+        contentLang: String
+    ): List<V2BriefingItem> {
+        val raw = fetchHttpsText(queryUrl)
         val results = JSONObject(raw).optJSONArray("results") ?: return emptyList()
         val out = mutableListOf<V2BriefingItem>()
         for (i in 0 until results.length()) {
@@ -437,9 +534,9 @@ object IntelligenceV2Fetcher {
                 .ifBlank { w.optString("doi") }
                 .replace("http://", "https://")
                 .trim()
-            if (title.isBlank() || !url.startsWith("https://")) continue
+            if (title.isBlank() || !url.startsWith("https://") || title.length < 18) continue
             val journal = sanitizeClean(primaryLoc?.optJSONObject("source")?.optString("display_name").orEmpty())
-                .ifBlank { "Academic Journal" }
+                .ifBlank { if (contentLang == "id") "Jurnal Ilmiah" else "Academic Journal" }
             val pub = w.optString("publication_date", todayIso).take(10).ifBlank { todayIso }
             val authorsArr = w.optJSONArray("authorships")
             val authorList = mutableListOf<String>()
@@ -454,11 +551,16 @@ object IntelligenceV2Fetcher {
                     }
                 }
             }
-            val authorsStr = authorList.joinToString(", ").ifBlank { "Researchers" }
+            val authorsStr = authorList.joinToString(", ").ifBlank { if (contentLang == "id") "Tim Peneliti" else "Researchers" }
+            val reconstructedAbstract = reconstructOpenAlexAbstract(w.optJSONObject("abstract_inverted_index"))
+            val summaryId = reconstructedAbstract.ifBlank {
+                "Penelitian ilmiah peer-reviewed oleh $authorsStr ($instName), diterbitkan dalam $journal dan tersedia secara akses terbuka."
+            }
+            val summaryEn = reconstructedAbstract.ifBlank {
+                "Peer-reviewed research by $authorsStr ($instName), published open-access in $journal."
+            }
             val (q, matchScore) = PermanentQuestions150Catalog.matchBestQuestion("$title $journal", "J")
             val cat = PermanentQuestions150Catalog.categoryByCode(q.categoryCode)
-            val summaryId = "Studi ilmiah peer-reviewed oleh $authorsStr ($instName), diterbitkan dalam jurnal $journal dan tersedia secara akses terbuka."
-            val summaryEn = "Peer-reviewed study by $authorsStr ($instName), published open-access in $journal."
 
             out.add(
                 V2BriefingItem(
@@ -479,10 +581,10 @@ object IntelligenceV2Fetcher {
                     whatHappenedEn = summaryEn,
                     whatChangedId = "$authorsStr · $instName",
                     whatChangedEn = "$authorsStr · $instName",
-                    whyItMattersId = "Publikasi akademik yang telah melalui penelaahan sejawat (peer-reviewed).",
-                    whyItMattersEn = "Peer-reviewed academic research publication.",
-                    mechanismId = "Dapat dibaca penuh melalui tautan jurnal asli di bawah.",
-                    mechanismEn = "Available in full via the original journal link below.",
+                    whyItMattersId = "",
+                    whyItMattersEn = "",
+                    mechanismId = "",
+                    mechanismEn = "",
                     actors = listOf(authorsStr, instName),
                     sourceName = journal,
                     sourceUrl = url,
@@ -492,27 +594,52 @@ object IntelligenceV2Fetcher {
                     statusLabelEn = "Peer-Reviewed",
                     relevanceScore = (80 + (matchScore * 2).toInt()).coerceAtMost(94),
                     cadence = CadenceFilter.MONTHLY,
+                    contentLang = contentLang,
                     scientificDossier = ScientificDossier(
                         authors = authorsStr,
                         institutionLab = instName,
                         publishedDate = pub,
                         methodologyId = "Artikel jurnal peer-reviewed di $journal.",
                         methodologyEn = "Peer-reviewed journal article in $journal.",
-                        evidenceId = summaryId,
-                        evidenceEn = summaryEn,
+                        evidenceId = summaryId.take(500),
+                        evidenceEn = summaryEn.take(500),
                         isPeerReviewed = true,
                         isReplicated = false,
                         verificationTier = "PEER_REVIEWED",
-                        limitationsId = "Lihat naskah lengkap untuk batas metodologi.",
-                        limitationsEn = "Refer to the full paper for methodological scope.",
-                        implicationsId = "Kontribusi ilmiah terverifikasi pada bidang terkait.",
-                        implicationsEn = "Verified scholarly contribution in its field.",
+                        limitationsId = "Lihat naskah lengkap untuk detail metodologi.",
+                        limitationsEn = "See full paper for methodological scope.",
+                        implicationsId = "Publikasi ilmiah terverifikasi.",
+                        implicationsEn = "Verified academic publication.",
                         paperUrl = url
                     )
                 )
             )
         }
         return out
+    }
+
+    private fun reconstructOpenAlexAbstract(invertedIndex: JSONObject?): String {
+        if (invertedIndex == null || invertedIndex.length() == 0) return ""
+        val posMap = HashMap<Int, String>(256)
+        var maxPos = -1
+        val keys = invertedIndex.keys()
+        while (keys.hasNext()) {
+            val word = keys.next()
+            val arr = invertedIndex.optJSONArray(word) ?: continue
+            for (i in 0 until arr.length()) {
+                val p = arr.optInt(i, -1)
+                if (p in 0..800) {
+                    posMap[p] = word
+                    if (p > maxPos) maxPos = p
+                }
+            }
+        }
+        if (maxPos < 8) return ""
+        val words = ArrayList<String>(maxPos + 1)
+        for (i in 0..maxPos) {
+            posMap[i]?.let { words.add(it) }
+        }
+        return sanitizeClean(words.joinToString(" "))
     }
 
     private fun fetchTechCompanyCandidates(todayIso: String): List<V2BriefingItem> {
@@ -528,19 +655,19 @@ object IntelligenceV2Fetcher {
             runCatching {
                 val xml = fetchHttpsText(url)
                 val doc = Jsoup.parse(xml, "", Parser.xmlParser())
-                for (entry in doc.select("item").take(2)) {
+                for (entry in doc.select("item").take(3)) {
                     val title = sanitizeClean(entry.selectFirst("title")?.text().orEmpty())
                     val link = entry.selectFirst("link")?.text()?.trim().orEmpty()
-                    val rawDesc = entry.selectFirst("description")?.text().orEmpty()
-                    val desc = sanitizeClean(rawDesc)
+                    val rawBody = entry.selectFirst("content|encoded, description")?.text().orEmpty()
+                    val cleanProse = extractCleanParagraphProse(rawBody)
                     val pub = parseDateToIso(entry.selectFirst("pubDate")?.text().orEmpty(), todayIso)
-                    val img = extractImageFromEntry(entry, rawDesc)
+                    val img = extractImageFromEntry(entry, rawBody)
                     if (title.isBlank() || !link.startsWith("https://")) continue
 
-                    val stage = PermanentQuestions150Catalog.classifyTechStage(title, desc)
-                    val (q, matchScore) = PermanentQuestions150Catalog.matchBestQuestion("$company $title $desc", "G")
+                    val stage = PermanentQuestions150Catalog.classifyTechStage(title, cleanProse)
+                    val (q, matchScore) = PermanentQuestions150Catalog.matchBestQuestion("$company $title $cleanProse", "G")
                     val cat = PermanentQuestions150Catalog.categoryByCode("G")
-                    val cleanBody = desc.ifBlank { "Rilis riset dan rekayasa terbaru dari $company." }
+                    val finalBody = cleanProse.ifBlank { "Official engineering and research release published by $company." }
 
                     out.add(
                         V2BriefingItem(
@@ -557,14 +684,14 @@ object IntelligenceV2Fetcher {
                             changeType = "TECHNICAL_MILESTONE",
                             headlineId = title,
                             headlineEn = title,
-                            whatHappenedId = cleanBody,
-                            whatHappenedEn = cleanBody,
-                            whatChangedId = "$company · ${stage.labelId}",
-                            whatChangedEn = "$company · ${stage.labelEn}",
-                            whyItMattersId = "Pembaruan langsung dari kanal riset dan teknik resmi $company.",
-                            whyItMattersEn = "Direct update from $company's official engineering and research channel.",
-                            mechanismId = "Merupakan publikasi resmi perusahaan; evaluasi independen diperlukan untuk memvalidasi klaim performa di lapangan.",
-                            mechanismEn = "Official company release; independent benchmarks are needed to validate real-world performance claims.",
+                            whatHappenedId = finalBody,
+                            whatHappenedEn = finalBody,
+                            whatChangedId = company,
+                            whatChangedEn = company,
+                            whyItMattersId = "",
+                            whyItMattersEn = "",
+                            mechanismId = "",
+                            mechanismEn = "",
                             actors = listOf(company),
                             sourceName = company,
                             sourceUrl = link,
@@ -573,22 +700,23 @@ object IntelligenceV2Fetcher {
                             statusLabelId = stage.labelId,
                             statusLabelEn = stage.labelEn,
                             relevanceScore = (81 + (matchScore * 2).toInt()).coerceAtMost(94),
+                            contentLang = "en",
                             imageUrl = img,
                             companyProjectDossier = CompanyProjectDossier(
                                 companyName = company,
                                 projectName = title,
-                                intendedPurposeId = cleanBody.take(380),
-                                intendedPurposeEn = cleanBody.take(380),
+                                intendedPurposeId = finalBody.take(380),
+                                intendedPurposeEn = finalBody.take(380),
                                 stage = stage,
-                                technicalNoveltyId = "Rilis teknis resmi $company.",
+                                technicalNoveltyId = "Official technical release by $company.",
                                 technicalNoveltyEn = "Official technical release by $company.",
                                 infrastructureOrCapex = company,
-                                commercialApplicationId = "Ekosistem produk, AI, dan infrastruktur komputasi.",
-                                commercialApplicationEn = "Product ecosystem, AI, and computing infrastructure.",
-                                competitiveImplicationsId = "Memperkuat posisi produk dan riset $company.",
-                                competitiveImplicationsEn = "Advances $company's technical and product roadmap.",
-                                claimVsEvidenceId = "Rilis resmi perusahaan; bedakan klaim internal dari pengujian independen.",
-                                claimVsEvidenceEn = "Official corporate disclosure; distinguish internal claims from independent testing.",
+                                commercialApplicationId = "AI & Computing Infrastructure",
+                                commercialApplicationEn = "AI & Computing Infrastructure",
+                                competitiveImplicationsId = company,
+                                competitiveImplicationsEn = company,
+                                claimVsEvidenceId = "Official corporate disclosure.",
+                                claimVsEvidenceEn = "Official corporate disclosure.",
                                 evidenceUrl = link
                             )
                         )
@@ -605,6 +733,7 @@ object IntelligenceV2Fetcher {
         categoryHint: String,
         defaultSection: BriefingSection,
         todayIso: String,
+        contentLang: String,
         limit: Int
     ): List<V2BriefingItem> {
         val xml = fetchHttpsText(url)
@@ -613,14 +742,14 @@ object IntelligenceV2Fetcher {
             val title = sanitizeClean(item.selectFirst("title")?.text().orEmpty())
             val link = item.selectFirst("link")?.text()?.trim().orEmpty()
             val rawDesc = item.selectFirst("content|encoded, description")?.text().orEmpty()
-            val desc = sanitizeClean(rawDesc).take(650)
+            val prose = extractCleanParagraphProse(rawDesc)
             val pub = parseDateToIso(item.selectFirst("pubDate")?.text().orEmpty(), todayIso)
             val img = extractImageFromEntry(item, rawDesc)
             if (title.isBlank() || !link.startsWith("https://")) return@mapNotNull null
             buildNaturalItem(
                 title = title,
-                bodyId = desc.ifBlank { title },
-                bodyEn = desc.ifBlank { title },
+                bodyId = prose.ifBlank { title },
+                bodyEn = prose.ifBlank { title },
                 sourceName = sourceName,
                 sourceUrl = link,
                 publishedDate = pub,
@@ -630,6 +759,7 @@ object IntelligenceV2Fetcher {
                 statusId = "",
                 statusEn = "",
                 baseScore = 80,
+                contentLang = contentLang,
                 imageUrl = img
             )
         }
@@ -641,6 +771,7 @@ object IntelligenceV2Fetcher {
         categoryHint: String,
         defaultSection: BriefingSection,
         todayIso: String,
+        contentLang: String,
         cadence: CadenceFilter = CadenceFilter.DAILY,
         limit: Int
     ): List<V2BriefingItem> {
@@ -650,14 +781,14 @@ object IntelligenceV2Fetcher {
             val title = sanitizeClean(entry.selectFirst("title")?.text().orEmpty())
             val link = entry.selectFirst("link[rel=alternate][href], link[href]")?.attr("href")?.trim().orEmpty()
             val rawContent = entry.selectFirst("content, summary")?.text().orEmpty()
-            val summary = sanitizeClean(rawContent).take(680)
+            val prose = extractCleanParagraphProse(rawContent)
             val pub = entry.selectFirst("published, updated")?.text()?.take(10)?.ifBlank { todayIso } ?: todayIso
             val img = extractImageFromEntry(entry, rawContent)
             if (title.isBlank() || !link.startsWith("https://")) return@mapNotNull null
             buildNaturalItem(
                 title = title,
-                bodyId = summary.ifBlank { title },
-                bodyEn = summary.ifBlank { title },
+                bodyId = prose.ifBlank { title },
+                bodyEn = prose.ifBlank { title },
                 sourceName = sourceName,
                 sourceUrl = link,
                 publishedDate = pub,
@@ -666,8 +797,9 @@ object IntelligenceV2Fetcher {
                 verification = VerificationStatus.CONFIRMED,
                 statusId = "Analisis",
                 statusEn = "Analysis",
-                baseScore = 81,
+                baseScore = 82,
                 cadence = cadence,
+                contentLang = contentLang,
                 imageUrl = img
             )
         }
@@ -687,6 +819,7 @@ object IntelligenceV2Fetcher {
         statusEn: String,
         baseScore: Int,
         cadence: CadenceFilter = CadenceFilter.DAILY,
+        contentLang: String = "en",
         imageUrl: String? = null
     ): V2BriefingItem {
         val (q, matchScore) = PermanentQuestions150Catalog.matchBestQuestion("$title $bodyEn $sourceName", categoryHint)
@@ -722,8 +855,32 @@ object IntelligenceV2Fetcher {
             statusLabelEn = statusEn,
             relevanceScore = (baseScore + (matchScore * 2).toInt()).coerceAtMost(96),
             cadence = cadence,
+            contentLang = contentLang,
             imageUrl = imageUrl
         )
+    }
+
+    fun formatHumanDate(rawDate: String, language: AppLanguage): String {
+        val trimmed = rawDate.trim()
+        if (trimmed.isBlank()) return ""
+        val isId = language == AppLanguage.ID
+        val isoCandidate = when {
+            trimmed.length >= 10 && trimmed[4] == '-' && trimmed[7] == '-' -> trimmed.take(10)
+            trimmed.length >= 8 && trimmed.take(8).all { it.isDigit() } ->
+                "${trimmed.substring(0, 4)}-${trimmed.substring(4, 6)}-${trimmed.substring(6, 8)}"
+            else -> return trimmed
+        }
+        val today = todayIsoDate()
+        if (isoCandidate == today) {
+            return if (isId) "Hari ini" else "Today"
+        }
+        return runCatching {
+            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val parsed = parser.parse(isoCandidate) ?: return isoCandidate
+            val locale = if (isId) Locale.forLanguageTag("id-ID") else Locale.US
+            val pattern = if (isId) "d MMM yyyy" else "MMM d, yyyy"
+            SimpleDateFormat(pattern, locale).format(parsed)
+        }.getOrDefault(isoCandidate)
     }
 
     fun sanitizeClean(raw: String): String {
@@ -736,6 +893,7 @@ object IntelligenceV2Fetcher {
             .replace(Regex("(?i)CC[- ]?BY(?:[- ]?(?:SA|NC|ND))?(?:\\s*\\d\\.\\d)?"), "")
             .replace(Regex("(?i)Creative\\s+Commons(?:\\s+Attribution)?[^.,;\\n]*"), "")
             .replace(Regex("(?i)The post .* appeared first on .*"), "")
+            .replace(Regex("(?i)Artikel .* pertama kali terbit di .*"), "")
             .replace(Regex("\\s+"), " ")
             .trim()
     }
@@ -781,6 +939,7 @@ object IntelligenceV2Fetcher {
             obj.put("status_label_en", item.statusLabelEn)
             obj.put("relevance_score", item.relevanceScore)
             obj.put("cadence", item.cadence.name)
+            obj.put("content_lang", item.contentLang)
             item.imageUrl?.let { obj.put("image_url", it) }
             item.scientificDossier?.let { sci ->
                 val s = JSONObject()
@@ -888,6 +1047,14 @@ object IntelligenceV2Fetcher {
                 evidenceUrl = p.optString("evidence_url", url)
             )
         }
+
+        // Preserve paragraph breaks (\n\n) during cache serialization/deserialization
+        fun sanitizePreservingParagraphs(raw: String): String =
+            raw.split(Regex("\\n{2,}"))
+                .map { sanitizeClean(it) }
+                .filter { it.isNotBlank() }
+                .joinToString("\n\n")
+
         return V2BriefingItem(
             id = id,
             questionCode = obj.optString("question_code", "Q001"),
@@ -902,14 +1069,14 @@ object IntelligenceV2Fetcher {
             changeType = obj.optString("change_type", "NEW_DEVELOPMENT"),
             headlineId = headlineId,
             headlineEn = sanitizeClean(obj.optString("headline_en")).ifBlank { headlineId },
-            whatHappenedId = sanitizeClean(obj.optString("what_happened_id")),
-            whatHappenedEn = sanitizeClean(obj.optString("what_happened_en")),
+            whatHappenedId = sanitizePreservingParagraphs(obj.optString("what_happened_id")),
+            whatHappenedEn = sanitizePreservingParagraphs(obj.optString("what_happened_en")),
             whatChangedId = sanitizeClean(obj.optString("what_changed_id")),
             whatChangedEn = sanitizeClean(obj.optString("what_changed_en")),
-            whyItMattersId = sanitizeClean(obj.optString("why_it_matters_id")),
-            whyItMattersEn = sanitizeClean(obj.optString("why_it_matters_en")),
-            mechanismId = sanitizeClean(obj.optString("mechanism_id")),
-            mechanismEn = sanitizeClean(obj.optString("mechanism_en")),
+            whyItMattersId = sanitizePreservingParagraphs(obj.optString("why_it_matters_id")),
+            whyItMattersEn = sanitizePreservingParagraphs(obj.optString("why_it_matters_en")),
+            mechanismId = sanitizePreservingParagraphs(obj.optString("mechanism_id")),
+            mechanismEn = sanitizePreservingParagraphs(obj.optString("mechanism_en")),
             actors = actors.ifEmpty { listOf(obj.optString("source_name", "Raily")) },
             sourceName = sanitizeClean(obj.optString("source_name")),
             sourceUrl = url,
@@ -919,6 +1086,7 @@ object IntelligenceV2Fetcher {
             statusLabelEn = sanitizeClean(obj.optString("status_label_en")),
             relevanceScore = obj.optInt("relevance_score", 75),
             cadence = runCatching { CadenceFilter.valueOf(obj.optString("cadence")) }.getOrDefault(CadenceFilter.DAILY),
+            contentLang = obj.optString("content_lang", "both"),
             imageUrl = obj.optString("image_url").takeIf { it.startsWith("https://") },
             scientificDossier = sci,
             companyProjectDossier = proj

@@ -176,6 +176,7 @@ data class V2BriefingItem(
     val statusLabelEn: String,
     val relevanceScore: Int,
     val cadence: CadenceFilter = CadenceFilter.DAILY,
+    val contentLang: String = "en",
     val imageUrl: String? = null,
     val scientificDossier: ScientificDossier? = null,
     val companyProjectDossier: CompanyProjectDossier? = null
