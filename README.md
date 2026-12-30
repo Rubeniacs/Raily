@@ -46,11 +46,11 @@ File **`raily.apk`** dibangun otomatis oleh GitHub Actions setiap kali ada pemba
 ```mermaid
 flowchart LR
     subgraph Sources["Sumber Primer & Terbuka (HTTPS Only)"]
-        S1["US Congress.gov · Federal Register API v1 · Federal Reserve"]
-        S2["The Conversation (ID & Global) · Global Voices (ID & Global) · Wikinews"]
-        S3["arXiv API · OpenAlex Peer-Reviewed Works"]
+        S1["US Congress · Federal Register · State Council of China"]
+        S2["The Conversation (ID & Global) · Global Voices · Warta Nusantara"]
+        S3["Nature · NASA · arXiv · OpenAlex Peer-Reviewed"]
         S4["OpenAI · Google DeepMind · NVIDIA · Microsoft Research · Apple ML"]
-        S5["IMF · BIS · WTO · World Bank Open Data v2"]
+        S5["Federal Reserve · BIS · Bank of England · WTO · World Bank"]
     end
 
     subgraph Backend["Back-End (backend/) — FastAPI + PostgreSQL 16"]
@@ -77,7 +77,7 @@ flowchart LR
 
 ## Ringkasan Teknologi
 
-### Front-End Android (`app/` — `com.raily.editorial`, `v1.0.0`)
+### Front-End Android (`app/` — `com.raily.editorial`, `v2.1.0`)
 
 - **Antarmuka**: Jetpack Compose Material 3, arsitektur halaman tunggal (*single-page vertical feed*), `NewsprintBackdrop` gelombang geometri dua warna, tipografi `Newsreader` & `Public Sans`, mode Siang/Malam otomatis & manual, serta switcher **`ID | EN`**.
 - **Mode Baca & Sanitasi Konten**: Ekstraktor artikel penuh berbasis **Readability4J** (`1.0.8`) dan pembersih teks internal yang menghapus seluruh tag HTML, *shortcode*, templat wiki, dan teks teknis sebelum dirender.

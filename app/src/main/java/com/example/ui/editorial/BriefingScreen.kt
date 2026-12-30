@@ -123,6 +123,7 @@ fun BriefingScreen(
     var searchExpanded by remember { mutableStateOf(false) }
     var showSavedDrawer by remember { mutableStateOf(false) }
     val expandedCaptions = remember { mutableStateMapOf<String, Boolean>() }
+    val readItemIds = remember { mutableStateMapOf<String, Boolean>() }
 
     // Use strictly the sanitized V2 stream — never merge legacy cached objects
     val allCombinedItems = state.v2Edition.items
@@ -410,13 +411,20 @@ fun BriefingScreen(
                             language = lang,
                             postIndex = index,
                             isSaved = state.savedEditorialIds.contains(item.id),
+                            isRead = readItemIds[item.id] == true,
                             hasNote = state.researchNotes[item.id]?.noteText?.isNotBlank() == true,
                             isCaptionExpanded = isExpanded,
                             onToggleExpandCaption = { expandedCaptions[item.id] = !isExpanded },
-                            onOpenPost = { onOpenV2Item(item) },
+                            onOpenPost = {
+                                readItemIds[item.id] = true
+                                onOpenV2Item(item)
+                            },
                             onToggleSave = { onToggleSaveEditorial(item.id) },
                             onShare = { shareItem(item) },
-                            onOpenSource = { runCatching { uriHandler.openUri(item.sourceUrl) } }
+                            onOpenSource = {
+                                readItemIds[item.id] = true
+                                runCatching { uriHandler.openUri(item.sourceUrl) }
+                            }
                         )
                     }
 
@@ -543,6 +551,7 @@ private fun IgEditorialFeedPost(
     language: AppLanguage,
     postIndex: Int,
     isSaved: Boolean,
+    isRead: Boolean,
     hasNote: Boolean,
     isCaptionExpanded: Boolean,
     onToggleExpandCaption: () -> Unit,
@@ -619,9 +628,16 @@ private fun IgEditorialFeedPost(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (humanDate.isNotBlank()) {
+                    val metaLine = buildString {
+                        if (humanDate.isNotBlank()) append(humanDate)
+                        if (isRead) {
+                            if (isNotEmpty()) append("  ·  ")
+                            append(if (isId) "Sudah dibaca" else "Read")
+                        }
+                    }
+                    if (metaLine.isNotBlank()) {
                         Text(
-                            text = humanDate,
+                            text = metaLine,
                             style = MaterialTheme.typography.labelSmall,
                             color = p.inkMuted
                         )

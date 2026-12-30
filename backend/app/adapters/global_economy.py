@@ -30,8 +30,8 @@ class GlobalInstitutionsEconomyAdapter(SourceAdapter):
     FEEDS: tuple[tuple[str, str, str], ...] = (
         ("Federal Reserve", "https://www.federalreserve.gov/feeds/press_monetary.xml", "MONETARY_RELEASE"),
         ("Bank for International Settlements", "https://www.bis.org/doclist/bis_fsi_publs.rss", "INSTITUTIONAL_REPORT"),
+        ("Bank of England", "https://www.bankofengland.co.uk/rss/news", "MONETARY_RELEASE"),
         ("World Trade Organization", "https://www.wto.org/library/rss/latest_news_e.xml", "TRADE_POLICY"),
-        ("International Monetary Fund", "https://www.imf.org/en/News/rss?language=eng", "MACRO_POLICY"),
     )
 
     async def fetch_recent(self, limit: int = 8) -> list[NormalizedDocument]:
